@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Pressable,
-  StyleSheet,
   Text,
   ViewStyle,
   TextStyle,
@@ -55,16 +54,16 @@ export function Button({
 
     const variantStyles: Record<ButtonVariant, ViewStyle> = {
       primary: {
-        backgroundColor: colors.primary,
+        backgroundColor: colors.forest,
       },
       outline: {
         borderWidth: 1,
-        borderColor: colors.border,
+        borderColor: colors.line,
         backgroundColor: 'transparent',
       },
       destructive: {
         borderWidth: 1,
-        borderColor: colors.danger,
+        borderColor: colors.brick,
         backgroundColor: 'transparent',
       },
       text: {
@@ -91,13 +90,13 @@ export function Button({
         color: colors.surface,
       },
       outline: {
-        color: colors.textPrimary,
+        color: colors.ink,
       },
       destructive: {
-        color: colors.danger,
+        color: colors.brick,
       },
       text: {
-        color: colors.primary,
+        color: colors.forest,
         textDecorationLine: 'underline',
       },
     };
@@ -105,6 +104,13 @@ export function Button({
     return {
       ...baseStyle,
       ...variantStyles[variant],
+    };
+  };
+
+  const getDisabledTextStyle = (): TextStyle => {
+    return {
+      ...getTextStyle(),
+      opacity: 0.5,
     };
   };
 
@@ -118,7 +124,7 @@ export function Button({
       disabled={disabled}
     >
       {iconLeft}
-      <Text style={getTextStyle()}>{label}</Text>
+      <Text style={disabled ? getDisabledTextStyle() : getTextStyle()}>{label}</Text>
       {iconRight}
     </Pressable>
   );

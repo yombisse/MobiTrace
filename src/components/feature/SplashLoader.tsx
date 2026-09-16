@@ -42,7 +42,7 @@ export function SplashLoader() {
 
   return (
     <LinearGradient
-      colors={[colors.primary, colors.primaryDark]}
+      colors={[colors.primary, colors.forestDeep]}
       style={StyleSheet.absoluteFill}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}

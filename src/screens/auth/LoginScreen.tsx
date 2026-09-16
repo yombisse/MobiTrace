@@ -1,20 +1,29 @@
 import React, { useState } from 'react';
-import { View, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, ScrollView, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { TextField, Button, Banner } from '../../components/ui';
-import { fakeLogin } from '../../api/auth';
+import { AuthService } from '../../services';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Phone } from 'lucide-react-native';
+import { Phone, Key } from 'lucide-react-native';
+import { PHONE_MASK } from '../../constants/masks';
+
+// Convert User to Agent
+const userToAgent = (user: any) => ({
+  id: user.id,
+  codeAgent: user.code_agent || '',
+  nom: user.name,
+  telephone: user.telephone,
+  photo: user.photo,
+  localisationPoint: user.localisation_point,
+});
 
 // PIN de test pour la connexion : 1234
 interface LoginFormData {
   telephone: string;
   pin: string;
 }
-
-const PHONE_MASK = ['+', '2', '2', '6', ' ', /\d/, /\d/, ' ', /\d/, /\d/, ' ', /\d/, /\d/, ' ', /\d/, /\d/];
 
 export function LoginScreen() {
   const { colors, spacing } = useTheme();
@@ -26,7 +35,8 @@ export function LoginScreen() {
   const {
     control,
     handleSubmit,
-    formState: { errors, isValid },
+    watch,
+    formState: { errors },
   } = useForm<LoginFormData>({
     mode: 'onChange',
     defaultValues: {
@@ -35,13 +45,27 @@ export function LoginScreen() {
     },
   });
 
+  const telephone = watch('telephone');
+  const pin = watch('pin');
+
+  const isFormValid = () => {
+    const hasTelephone = telephone.length >= 8;
+    const hasPin = pin.length >= 4 && pin.length <= 6 && /^\d+$/.test(pin);
+    return hasTelephone && hasPin && !errors.telephone && !errors.pin;
+  };
+
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const agent = await fakeLogin(data.telephone, data.pin);
-      setAgent(agent);
+      const cleanTelephone = data.telephone.replace(/\D/g, '');
+      const { token, user } = await AuthService.login({
+        telephone: cleanTelephone,
+        password: data.pin,
+      });
+      const agent = userToAgent(user);
+      setAgent(agent, user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
@@ -64,43 +88,36 @@ export function LoginScreen() {
       >
         <View style={{ marginBottom: spacing.xl }}>
           <View style={{ marginBottom: spacing.xl, alignItems: 'center' }}>
-            <View
+            <Image
+              source={require('../../assets/images/lg-illustration.png')}
               style={{
-                width: 80,
-                height: 80,
-                borderRadius: 20,
-                backgroundColor: colors.primary,
-                justifyContent: 'center',
-                alignItems: 'center',
+                width: 280,
+                height: 200,
+                resizeMode: 'contain',
                 marginBottom: spacing.lg,
               }}
-            >
-              <Phone size={40} color={colors.surface} />
-            </View>
+            />
           </View>
 
           {error && (
-            <Banner
-              variant="warning"
-              text={error}
-              style={{ marginBottom: spacing.lg }}
-            />
+            <View style={{ marginBottom: spacing.lg }}>
+              <Banner
+                variant="warning"
+                text={error}
+              />
+            </View>
           )}
 
           <TextField
             name="telephone"
             control={control}
             label="Numéro de téléphone"
-            placeholder="+226 XX XX XX XX"
-            icon={<Phone size={20} color={colors.textSecondary} />}
+            placeholder="+226 XXX XXX XXX"
+            icon={<Phone size={20} color={colors.inkSoft} />}
             mask={PHONE_MASK}
             keyboardType="numeric"
             rules={{
               required: 'Le numéro de téléphone est requis',
-              pattern: {
-                value: /^\+226 \d{2} \d{2} \d{2} \d{2}$/,
-                message: 'Format invalide (ex: +226 70 01 02 03)',
-              },
             }}
             helperText={errors.telephone?.message}
             helperVariant={errors.telephone ? 'danger' : 'neutral'}
@@ -111,6 +128,7 @@ export function LoginScreen() {
             control={control}
             label="Code PIN"
             placeholder="••••"
+            icon={<Key size={20} color={colors.inkSoft} />}
             secure
             keyboardType="numeric"
             maxLength={6}
@@ -145,7 +163,7 @@ export function LoginScreen() {
             variant="primary"
             label="Se connecter"
             onPress={handleSubmit(onSubmit)}
-            disabled={!isValid || isLoading}
+            disabled={!isFormValid() || isLoading}
             style={{ marginTop: spacing.lg }}
           />
         </View>

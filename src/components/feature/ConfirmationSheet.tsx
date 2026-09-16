@@ -27,11 +27,17 @@ export function ConfirmationSheet({
 
   React.useEffect(() => {
     if (visible) {
+      console.log('Opening confirmation sheet');
       bottomSheetRef.current?.expand();
     } else {
+      console.log('Closing confirmation sheet');
       bottomSheetRef.current?.close();
     }
   }, [visible]);
+
+  if (!visible) {
+    return null;
+  }
 
   return (
     <BottomSheet

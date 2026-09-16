@@ -1,18 +1,18 @@
 import axios from 'axios';
 import * as Keychain from 'react-native-keychain';
 
-const API_BASE_URL = __DEV__ 
-  ? 'http://10.0.2.2:8000' // Android emulator localhost
-  : 'https://your-api.com'; // Production URL
+const API_BASE_URL = 'https://headscarf-spotless-onto.ngrok-free.dev/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
+    'Accept': 'application/json',
   },
+  timeout: 30000, // 30 second timeout
 });
 
-// Request interceptor to add Bearer token
+// Request interceptor to add Bearer token and log requests
 apiClient.interceptors.request.use(
   async (config) => {
     try {
@@ -23,17 +23,47 @@ apiClient.interceptors.request.use(
     } catch (error) {
       // Token not found or error reading from keychain
     }
+
+    // Log request details for debugging
+    console.log('🚀 API Request:', {
+      method: config.method?.toUpperCase(),
+      url: config.baseURL + config.url,
+      data: config.data,
+      headers: {
+        ...config.headers,
+        Authorization: config.headers.Authorization ? 'Bearer ***' : undefined,
+      },
+    });
+
     return config;
   },
   (error) => {
+    console.error('❌ Request Error:', error);
     return Promise.reject(error);
   }
 );
 
-// Response interceptor to handle 401 errors
+// Response interceptor to handle errors and log responses
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // Log successful response
+    console.log('✅ API Response:', {
+      status: response.status,
+      url: response.config.url,
+      data: response.data,
+    });
+    return response;
+  },
   async (error) => {
+    // Log error details
+    console.error('❌ API Error:', {
+      message: error.message,
+      status: error.response?.status,
+      statusText: error.response?.statusText,
+      url: error.config?.url,
+      data: error.response?.data,
+    });
+
     if (error.response?.status === 401) {
       // Token expired or invalid, clear session
       try {
@@ -42,6 +72,7 @@ apiClient.interceptors.response.use(
         // Ignore error clearing keychain
       }
     }
+
     return Promise.reject(error);
   }
 );

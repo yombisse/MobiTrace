@@ -35,7 +35,7 @@ export function AppHeader({ title, onBack, rightActions }: AppHeaderProps) {
             ]}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <ChevronLeft size={24} color={colors.textPrimary} />
+            <ChevronLeft size={24} color={colors.ink} />
           </Pressable>
         )}
       </View>
@@ -49,7 +49,7 @@ export function AppHeader({ title, onBack, rightActions }: AppHeaderProps) {
         <Text
           style={[
             typography.h1,
-            { color: colors.textPrimary },
+            { color: colors.ink },
           ]}
           numberOfLines={1}
         >

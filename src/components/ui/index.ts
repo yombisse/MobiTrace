@@ -8,3 +8,5 @@ export * from './Banner';
 export * from './ListRow';
 export * from './SegmentedToggle';
 export * from './SearchHeader';
+export * from './Image';
+export * from './FloatingActionButton';

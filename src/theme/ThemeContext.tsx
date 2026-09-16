@@ -1,9 +1,16 @@
 import React, { createContext, useContext } from 'react';
-import { theme, Theme } from './theme';
+import { useColorScheme } from 'react-native';
+import { createTheme, Theme, Colors } from './theme';
 
-const ThemeContext = createContext<Theme>(theme);
+type ThemeContextValue = Theme;
+
+const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const theme = createTheme(isDark);
+
   return (
     <ThemeContext.Provider value={theme}>
       {children}
@@ -18,3 +25,5 @@ export function useTheme(): Theme {
   }
   return context;
 }
+
+export { Colors, createTheme };

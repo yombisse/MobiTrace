@@ -42,8 +42,8 @@ export function Chip({ label, selected = false, onPress }: ChipProps) {
   };
 
   return (
-    <Pressable onPress={onPress}>
-      <Text style={[getContainerStyle(), getTextStyle()]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [getContainerStyle(), pressed && { opacity: 0.8 }]}>
+      <Text style={getTextStyle()}>
         {label}
       </Text>
     </Pressable>

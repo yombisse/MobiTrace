@@ -27,10 +27,10 @@ export function Banner({ variant, text, icon }: BannerProps) {
         backgroundColor: colors.background,
       },
       success: {
-        backgroundColor: colors.successBg,
+        backgroundColor: colors.mint,
       },
       warning: {
-        backgroundColor: colors.warningBg,
+        backgroundColor: colors.amberSoft,
       },
     };
 
@@ -42,9 +42,9 @@ export function Banner({ variant, text, icon }: BannerProps) {
 
   const getTextColor = () => {
     const colorMap: Record<BannerVariant, string> = {
-      info: colors.textPrimary,
-      success: colors.success,
-      warning: colors.warning,
+      info: colors.ink,
+      success: colors.forestDeep,
+      warning: colors.amber,
     };
     return colorMap[variant];
   };
