@@ -122,9 +122,9 @@ export type SyncStatus = 'SYNCED' | 'PENDING' | 'FAILED';
 export interface Transaction {
   id: string;
   type_operation: TransactionType;
-  montant: number;
+  montant: string | number;
   reference: string | null;
-  solde_apres_operation: number | null;
+  solde_apres_operation: string | number | null;
   note: string | null;
   statut: TransactionStatus;
   version: number;
@@ -221,13 +221,18 @@ export interface UpdateReseauRequest {
 }
 
 // Dashboard Types
+export interface ReseauSolde {
+  reseau: Reseau;
+  solde: string | null;
+}
+
 export interface DashboardSummary {
   date: string;
   nombre_transactions: number;
-  total_depots: number;
-  total_retraits: number;
+  total_depots: string | number;
+  total_retraits: string | number;
   dernieres_transactions: Transaction[];
-  derniers_soldes: any[];
+  derniers_soldes: ReseauSolde[];
 }
 
 // Health Check Types

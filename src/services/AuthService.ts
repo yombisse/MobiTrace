@@ -56,8 +56,8 @@ class AuthService {
    * Get current authenticated user
    */
   async getCurrentUser(): Promise<User> {
-    const response = await apiClient.get<User>('/auth/me');
-    return response.data;
+    const response = await apiClient.get<ApiResponse<User>>('/auth/me');
+    return response.data.data;
   }
 
   /**

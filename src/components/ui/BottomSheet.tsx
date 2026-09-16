@@ -49,16 +49,28 @@ export function CancelTransactionBottomSheet({
     setMotif('');
   };
 
+  React.useEffect(() => {
+    if (isVisible) {
+      bottomSheetRef.current?.expand();
+    } else {
+      bottomSheetRef.current?.close();
+    }
+  }, [isVisible]);
+
+  if (!isVisible) {
+    return null;
+  }
+
   return (
     <BottomSheet
       ref={bottomSheetRef}
       snapPoints={['60%']}
       onChange={handleSheetChanges}
       enablePanDownToClose
+      onClose={onClose}
       backgroundStyle={{ backgroundColor: colors.surface }}
       handleStyle={{ backgroundColor: colors.line }}
       handleIndicatorStyle={{ backgroundColor: colors.inkFaint }}
-      index={isVisible ? 0 : -1}
     >
       <View style={[styles.container, { paddingHorizontal: spacing.xl }]}>
         <View style={styles.header}>

@@ -3,14 +3,14 @@ import { View, StyleSheet, Text } from 'react-native';
 import { useTheme } from '../../theme';
 import { Transaction } from '../../api/types';
 import dayjs from 'dayjs';
-import { Check, Clock } from 'lucide-react-native';
 
 interface TransactionListItemProps {
   transaction: Transaction;
   onPress?: () => void;
+  showBalance?: boolean;
 }
 
-export function TransactionListItem({ transaction, onPress }: TransactionListItemProps) {
+export function TransactionListItem({ transaction, onPress, showBalance = false }: TransactionListItemProps) {
   const theme = useTheme();
   const { colors, spacing, radius, typography } = theme;
 
@@ -28,7 +28,9 @@ export function TransactionListItem({ transaction, onPress }: TransactionListIte
       case 'ENREGISTREE':
         return { bg: colors.mint, text: colors.forestDeep, label: 'Validée' };
       case 'MODIFIEE':
-        return { bg: colors.amberSoft, text: colors.amber, label: 'En attente' };
+        return { bg: colors.amberSoft, text: colors.amber, label: 'Modifiée' };
+      case 'ANNULEE':
+        return { bg: colors.brickSoft, text: colors.brick, label: 'Annulée' };
       default:
         return { bg: colors.mint, text: colors.forestDeep, label: 'Validée' };
     }
@@ -67,9 +69,13 @@ export function TransactionListItem({ transaction, onPress }: TransactionListIte
         <Text style={[typography.body, { color: amountColor, fontWeight: '600' }]}>
           {amountPrefix}{formatAmount(transaction.montant)} FCFA
         </Text>
+        {showBalance && transaction.solde_apres_operation !== null && transaction.solde_apres_operation !== undefined && (
+          <Text style={[typography.micro, { color: colors.inkSoft, marginTop: 2 }]}>
+            Solde: {formatAmount(transaction.solde_apres_operation)} FCFA
+          </Text>
+        )}
         <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
-          <Check size={12} color={statusStyle.text} />
-          <Text style={[typography.caption, { color: statusStyle.text, marginLeft: 4, fontWeight: '600' }]}>
+          <Text style={[typography.caption, { color: statusStyle.text, fontWeight: '600' }]}>
             {statusStyle.label}
           </Text>
         </View>

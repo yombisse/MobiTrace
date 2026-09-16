@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../theme';
 
-type ButtonVariant = 'primary' | 'outline' | 'destructive' | 'text';
+type ButtonVariant = 'primary' | 'outline' | 'destructive' | 'text' | 'amber';
 type ButtonSize = 'md' | 'sm';
 
 interface ButtonProps {
@@ -18,6 +18,7 @@ interface ButtonProps {
   disabled?: boolean;
   iconLeft?: React.ReactNode;
   iconRight?: React.ReactNode;
+  style?: ViewStyle;
 }
 
 export function Button({
@@ -28,6 +29,7 @@ export function Button({
   disabled = false,
   iconLeft,
   iconRight,
+  style,
 }: ButtonProps) {
   const { colors, spacing, radius, typography } = useTheme();
 
@@ -70,12 +72,16 @@ export function Button({
         backgroundColor: 'transparent',
         paddingHorizontal: spacing.sm,
       },
+      amber: {
+        backgroundColor: colors.amber,
+      },
     };
 
     return {
       ...baseStyle,
       ...sizeStyles[size],
       ...variantStyles[variant],
+      ...style,
     };
   };
 
@@ -97,7 +103,9 @@ export function Button({
       },
       text: {
         color: colors.forest,
-        textDecorationLine: 'underline',
+      },
+      amber: {
+        color: colors.surface,
       },
     };
 

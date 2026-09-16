@@ -6,8 +6,9 @@ class DashboardService {
    * Get dashboard summary
    */
   async getDashboardSummary(): Promise<DashboardSummary> {
-    const response = await apiClient.get<DashboardSummary>('/dashboard');
-    return response.data;
+    const response = await apiClient.get<{ data: DashboardSummary; success: boolean; message: string }>('/dashboard');
+    console.log('🚀 Dashboard Response:', response.data);
+    return response.data.data;
   }
 }
 
