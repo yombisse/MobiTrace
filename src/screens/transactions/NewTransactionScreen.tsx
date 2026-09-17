@@ -17,7 +17,7 @@ import { useUpdateTransaction } from '../../hooks/useUpdateTransaction';
 import { useCancelTransaction } from '../../hooks/useCancelTransaction';
 import { Phone, CheckCircle2, AlertCircle } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
-import { Transaction } from '../../api/types';
+import { Transaction, Client } from '../../api/types';
 
 interface FormData {
   typeOperation: 'depot' | 'retrait';
@@ -42,6 +42,7 @@ export function NewTransactionScreen() {
   const params = route.params as any;
   const mode: ScreenMode = params?.mode || 'create';
   const existingTransaction = params?.transaction as Transaction | undefined;
+  const prefillClient = params?.client as Client | undefined;
   
   const [typeOperation, setTypeOperation] = useState<'depot' | 'retrait'>('depot');
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -67,11 +68,11 @@ export function NewTransactionScreen() {
     defaultValues: {
       typeOperation: existingTransaction?.type_operation || 'depot',
       reseauId: existingTransaction?.reseau?.id || '',
-      montant: existingTransaction ? String(existingTransaction.montant).replace(/\D/g, '') : '',
-      telephone: existingTransaction?.client?.telephone || '',
-      nom: existingTransaction?.client?.nom || '',
-      prenoms: existingTransaction?.client?.prenoms || '',
-      soldeApresOperation: existingTransaction?.solde_apres_operation ? String(existingTransaction.solde_apres_operation).replace(/\D/g, '') : '',
+      montant: existingTransaction ? String(parseFloat(String(existingTransaction.montant).replace(/\s/g, '').replace(',', '.'))) : '',
+      telephone: prefillClient?.telephone || existingTransaction?.client?.telephone || '',
+      nom: prefillClient?.nom || existingTransaction?.client?.nom || '',
+      prenoms: prefillClient?.prenoms || existingTransaction?.client?.prenoms || '',
+      soldeApresOperation: existingTransaction?.solde_apres_operation ? String(parseFloat(String(existingTransaction.solde_apres_operation).replace(/\s/g, '').replace(',', '.'))) : '',
       note: existingTransaction?.note || '',
       motif: '',
     },
@@ -101,6 +102,15 @@ export function NewTransactionScreen() {
       setValue('prenoms', clientLookup.client.prenoms || '');
     }
   }, [clientLookup, nom, prenoms, setValue]);
+
+  // Réinitialiser le formulaire quand le client pré-rempli change
+  useEffect(() => {
+    if (prefillClient) {
+      setValue('telephone', prefillClient.telephone || '');
+      setValue('nom', prefillClient.nom || '');
+      setValue('prenoms', prefillClient.prenoms || '');
+    }
+  }, [prefillClient, setValue]);
 
   const formatAmount = (amount: number | string | null | undefined): string => {
     if (amount === null || amount === undefined) return '0 FCFA';
@@ -219,7 +229,29 @@ export function NewTransactionScreen() {
   const handleViewDetail = () => {
     setShowConfirmation(false);
     if (confirmationData) {
-      navigation.navigate('TransactionsList' as never);
+      // Navigate to TransactionsList regardless of previous screen
+      (navigation as any).reset({
+        index: 0,
+        routes: [
+          { name: 'Accueil' },
+          { name: 'Transactions', params: { screen: 'TransactionsList' } }
+        ],
+      });
+    }
+  };
+
+  const handleBack = () => {
+    // Si on vient de la fiche client, retourner vers TransactionsList
+    if (prefillClient) {
+      (navigation as any).reset({
+        index: 0,
+        routes: [
+          { name: 'Accueil' },
+          { name: 'Transactions', params: { screen: 'TransactionsList' } }
+        ],
+      });
+    } else {
+      navigation.goBack();
     }
   };
 
@@ -281,7 +313,7 @@ export function NewTransactionScreen() {
     <SafeAreaView style={[NewTransactionScreenStyles.container, { backgroundColor: colors.background }]}>
       <AppHeader
         title={getScreenTitle()}
-        onBack={() => navigation.goBack()}
+        onBack={handleBack}
       />
 
       <ScrollView

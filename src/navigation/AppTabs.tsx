@@ -3,8 +3,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BottomTabBar } from '../components/layout/BottomTabBar';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { TransactionsStack } from './TransactionsStack';
-import { ClientsList } from '../screens/clients/ClientsList';
-import { AccountScreen } from '../screens/account/AccountScreen';
+import { ClientsStack } from './ClientsStack';
+import { AccountStack } from './AccountStack';
 
 const Tab = createBottomTabNavigator();
 
@@ -18,8 +18,8 @@ export function AppTabs() {
     >
       <Tab.Screen name="Accueil" component={HomeScreen} />
       <Tab.Screen name="Transactions" component={TransactionsStack} />
-      <Tab.Screen name="Clients" component={ClientsList} />
-      <Tab.Screen name="Profil" component={AccountScreen} />
+      <Tab.Screen name="Clients" component={ClientsStack} />
+      <Tab.Screen name="Profil" component={AccountStack} />
     </Tab.Navigator>
   );
 }

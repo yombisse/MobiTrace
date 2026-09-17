@@ -1,0 +1,365 @@
+import React, { useState } from 'react';
+import { View, ScrollView, KeyboardAvoidingView, Platform, Image, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { useForm } from 'react-hook-form';
+import { useNavigation } from '@react-navigation/native';
+import { useTheme } from '../../theme';
+import { TextField, Button, Banner } from '../../components/ui';
+import { AuthService } from '../../services';
+import { useSessionStore } from '../../store/useSessionStore';
+import { Phone, Key, Mail, User, ArrowLeft, CheckCircle, Info } from 'lucide-react-native';
+import { PHONE_MASK } from '../../constants/masks';
+
+interface RegisterFormData {
+  name: string;
+  telephone: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export function RegisterScreen() {
+  const { colors, spacing, typography } = useTheme();
+  const navigation = useNavigation();
+  const setAgent = useSessionStore((state) => state.setAgent);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const {
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<RegisterFormData>({
+    mode: 'onChange',
+    defaultValues: {
+      name: '',
+      telephone: '',
+      email: '',
+      password: '',
+      password_confirmation: '',
+    },
+  });
+
+  const password = watch('password');
+  const password_confirmation = watch('password_confirmation');
+
+  const isFormValid = () => {
+    const hasName = watch('name').length >= 2;
+    const hasTelephone = watch('telephone').replace(/\D/g, '').length >= 8;
+    const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(watch('email'));
+    const hasPassword = password.length >= 8;
+    const hasConfirmPassword = password_confirmation.length >= 8;
+    const passwordsMatch = password === password_confirmation && password.length > 0;
+    
+    return (
+      hasName &&
+      hasTelephone &&
+      hasEmail &&
+      hasPassword &&
+      hasConfirmPassword &&
+      passwordsMatch &&
+      !errors.name &&
+      !errors.telephone &&
+      !errors.email &&
+      !errors.password &&
+      !errors.password_confirmation
+    );
+  };
+
+  const onSubmit = async (data: RegisterFormData) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const cleanTelephone = data.telephone.replace(/\D/g, '');
+      const { token, user } = await AuthService.register({
+        name: data.name,
+        telephone: cleanTelephone,
+        email: data.email || undefined,
+        password: data.password,
+        password_confirmation: data.password_confirmation,
+      });
+
+      const agent = {
+        id: user.id,
+        codeAgent: user.code_agent || '',
+        nom: user.name,
+        telephone: user.telephone,
+        photo: user.photo,
+        localisationPoint: user.localisation_point,
+      };
+      
+      setAgent(agent, user);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err instanceof Error ? err.message : 'Une erreur est survenue');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={{ flex: 1 }}
+    >
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          backgroundColor: '#F6F7F4',
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Bandeau de marque */}
+        <View style={styles.headerGradient}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={styles.backButton}
+          >
+            <ArrowLeft size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <View style={styles.headerContent}>
+            {/* Logo dans un badge rond */}
+            <View style={styles.logoBadge}>
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
+            </View>
+            
+            <Text style={styles.appName}>MobiTrace</Text>
+            <Text style={styles.tagline}>Votre registre numérique</Text>
+          </View>
+        </View>
+
+        {/* Zone de formulaire */}
+        <View style={styles.formContainer}>
+          <Text style={styles.formTitle}>Créer un compte</Text>
+          <Text style={styles.formSubtitle}>Rejoignez MobiTrace pour gérer vos transactions</Text>
+
+          {/* Bandeau d'erreur */}
+          {error && (
+            <View style={styles.errorBanner}>
+              <Info size={20} color="#B3462C" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          {/* Champ nom */}
+          <TextField
+            name="name"
+            control={control as any}
+            label="Nom complet"
+            placeholder="Entrez votre nom complet"
+            icon={<User size={20} color="#5C6B63" />}
+            rules={{
+              required: 'Le nom est requis',
+              minLength: {
+                value: 2,
+                message: 'Le nom doit contenir au moins 2 caractères',
+              },
+            }}
+            helperText={errors.name?.message}
+            helperVariant={errors.name ? 'danger' : 'neutral'}
+          />
+
+          {/* Champ téléphone */}
+          <TextField
+            name="telephone"
+            control={control as any}
+            label="Numéro de téléphone"
+            placeholder="+226 XXX XXX XXX"
+            icon={<Phone size={20} color="#5C6B63" />}
+            mask={PHONE_MASK}
+            keyboardType="phone-pad"
+            rules={{
+              required: 'Le numéro de téléphone est requis',
+            }}
+            helperText={errors.telephone?.message}
+            helperVariant={errors.telephone ? 'danger' : 'neutral'}
+          />
+
+          {/* Champ email */}
+          <TextField
+            name="email"
+            control={control as any}
+            label="Email (optionnel)"
+            placeholder="exemple@email.com"
+            icon={<Mail size={20} color="#5C6B63" />}
+            keyboardType="email-address"
+            rules={{
+              pattern: {
+                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                message: 'Format d\'email invalide',
+              },
+            }}
+            helperText={errors.email?.message}
+            helperVariant={errors.email ? 'danger' : 'neutral'}
+          />
+
+          {/* Champ mot de passe */}
+          <TextField
+            name="password"
+            control={control as any}
+            label="Mot de passe"
+            placeholder="Min. 8 caractères"
+            icon={<Key size={20} color="#5C6B63" />}
+            secure
+            keyboardType="default"
+            rules={{
+              required: 'Le mot de passe est requis',
+              minLength: {
+                value: 8,
+                message: 'Le mot de passe doit contenir au moins 8 caractères',
+              },
+            }}
+            helperText={errors.password?.message}
+            helperVariant={errors.password ? 'danger' : 'neutral'}
+          />
+
+          {/* Champ confirmation mot de passe */}
+          <TextField
+            name="password_confirmation"
+            control={control as any}
+            label="Confirmer le mot de passe"
+            placeholder="Répétez le mot de passe"
+            icon={<CheckCircle size={20} color="#5C6B63" />}
+            secure
+            keyboardType="default"
+            rules={{
+              required: 'La confirmation du mot de passe est requise',
+              validate: (value) => value === password || 'Les mots de passe ne correspondent pas',
+            }}
+            helperText={errors.password_confirmation?.message}
+            helperVariant={errors.password_confirmation ? 'danger' : 'neutral'}
+          />
+
+          {/* Bouton inscription */}
+          <Button
+            variant="primary"
+            label="Créer mon compte"
+            onPress={handleSubmit(onSubmit)}
+            disabled={!isFormValid() || isLoading}
+            style={styles.registerButton}
+          />
+
+          {/* Lien vers connexion */}
+          <View style={styles.loginContainer}>
+            <Text style={styles.loginText}>Déjà un compte ?</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Login' as never)}>
+              <Text style={styles.loginLinkText}>Se connecter</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerGradient: {
+    backgroundColor: '#0E6B4F',
+    paddingTop: 60,
+    paddingBottom: 80,
+    paddingHorizontal: 24,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  backButton: {
+    position: 'absolute',
+    top: 60,
+    left: 24,
+    width: 40,
+    height: 40,
+    zIndex: 1,
+  },
+  headerContent: {
+    alignItems: 'center',
+  },
+  logoBadge: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  logoImage: {
+    width: 50,
+    height: 50,
+  },
+  appName: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: 8,
+    fontFamily: 'Sora',
+  },
+  tagline: {
+    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontFamily: 'Inter',
+  },
+  formContainer: {
+    flex: 1,
+    backgroundColor: '#F6F7F4',
+    paddingHorizontal: 24,
+    paddingTop: 32,
+  },
+  formTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#142B22',
+    marginBottom: 8,
+    fontFamily: 'Sora',
+  },
+  formSubtitle: {
+    fontSize: 16,
+    color: '#5C6B63',
+    marginBottom: 24,
+    fontFamily: 'Inter',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F6E4DE',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginBottom: 24,
+  },
+  errorText: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 14,
+    color: '#B3462C',
+    fontFamily: 'Inter',
+  },
+  registerButton: {
+    backgroundColor: '#0E6B4F',
+    shadowColor: '#0E6B4F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+    marginBottom: 32,
+  },
+  loginContainer: {
+    alignItems: 'center',
+  },
+  loginText: {
+    fontSize: 14,
+    color: '#94A199',
+    marginBottom: 8,
+    fontFamily: 'Inter',
+  },
+  loginLinkText: {
+    fontSize: 16,
+    color: '#0E6B4F',
+    fontWeight: '600',
+    fontFamily: 'Inter',
+  },
+});

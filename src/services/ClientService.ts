@@ -39,8 +39,8 @@ class ClientService {
    * Get client details by ID
    */
   async getClientDetails(clientId: string): Promise<Client> {
-    const response = await apiClient.get<Client>(`/clients/${clientId}`);
-    return response.data;
+    const response = await apiClient.get<ApiResponse<Client>>(`/clients/${clientId}`);
+    return response.data.data;
   }
 
   /**
@@ -61,8 +61,8 @@ class ClientService {
    * Update client information
    */
   async updateClient(clientId: string, data: UpdateClientRequest): Promise<Client> {
-    const response = await apiClient.patch<Client>(`/clients/${clientId}`, data);
-    return response.data;
+    const response = await apiClient.patch<ApiResponse<Client>>(`/clients/${clientId}`, data);
+    return response.data.data;
   }
 }
 

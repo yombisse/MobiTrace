@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Alert } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Button, Avatar } from '../../components/ui';
 import AuthService from '../../services/AuthService';
 import { User as UserType } from '../../api/types';
-import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, AlertTriangle, ChevronRight, Edit, Check, X } from 'lucide-react-native';
+import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X } from 'lucide-react-native';
 
 export function AccountScreen() {
+  const navigation = useNavigation();
   const { colors, typography, spacing } = useTheme();
   const { agent, user, logout } = useSessionStore();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
@@ -55,7 +57,6 @@ export function AccountScreen() {
         name: userDetails.name || '',
         email: userDetails.email || '',
         localisation_point: userDetails.localisation_point || '',
-        telephone: userDetails.telephone || '',
       });
       setIsEditing(true);
     }
@@ -67,7 +68,6 @@ export function AccountScreen() {
       name: '',
       email: '',
       localisation_point: '',
-      telephone: '',
     });
   };
 
@@ -83,8 +83,10 @@ export function AccountScreen() {
       });
       setUserDetails(updatedUser);
       setIsEditing(false);
+      Alert.alert('Succès', 'Profil mis à jour avec succès');
     } catch (error) {
       console.error('Error updating profile:', error);
+      Alert.alert('Erreur', 'Impossible de mettre à jour le profil');
     } finally {
       setIsSaving(false);
     }
@@ -247,19 +249,9 @@ export function AccountScreen() {
                 <Text style={[typography.caption, { color: colors.inkSoft }]}>
                   Téléphone
                 </Text>
-                {isEditing ? (
-                  <TextInput
-                    style={[styles.editInput, { color: colors.ink, borderColor: colors.line }]}
-                    value={editedData.telephone}
-                    onChangeText={(text) => setEditedData({ ...editedData, telephone: text })}
-                    placeholder="Téléphone"
-                    keyboardType="phone-pad"
-                  />
-                ) : (
-                  <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-                    {formatPhoneNumber(getPhoneNumber())}
-                  </Text>
-                )}
+                <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                  {formatPhoneNumber(getPhoneNumber())}
+                </Text>
               </View>
             </View>
             <View style={[styles.detailDivider, { backgroundColor: colors.line }]} />
@@ -357,7 +349,7 @@ export function AccountScreen() {
               <ChevronRight size={20} color={colors.inkFaint} />
             </Pressable>
             <View style={[styles.menuDivider, { backgroundColor: colors.line }]} />
-            <Pressable style={styles.menuItem}>
+            <Pressable style={styles.menuItem} onPress={() => navigation.navigate('ChangePassword' as never)}>
               <View style={[styles.menuIcon, { backgroundColor: colors.mint }]}>
                 <Lock size={18} color={colors.forestDeep} />
               </View>
@@ -375,22 +367,12 @@ export function AccountScreen() {
             Aide
           </Text>
           <View style={[styles.card, { backgroundColor: colors.surface }]}>
-            <Pressable style={styles.menuItem}>
+            <Pressable style={styles.menuItem} onPress={() => navigation.navigate('HelpCenter' as never)}>
               <View style={[styles.menuIcon, { backgroundColor: colors.mint }]}>
                 <HelpCircle size={18} color={colors.forestDeep} />
               </View>
               <Text style={[typography.body, { color: colors.ink, flex: 1 }]}>
                 Centre d'assistance
-              </Text>
-              <ChevronRight size={20} color={colors.inkFaint} />
-            </Pressable>
-            <View style={[styles.menuDivider, { backgroundColor: colors.line }]} />
-            <Pressable style={styles.menuItem}>
-              <View style={[styles.menuIcon, { backgroundColor: colors.brickSoft }]}>
-                <AlertTriangle size={18} color={colors.brick} />
-              </View>
-              <Text style={[typography.body, { color: colors.ink, flex: 1 }]}>
-                Signaler un problème
               </Text>
               <ChevronRight size={20} color={colors.inkFaint} />
             </Pressable>

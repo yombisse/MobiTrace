@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, ScrollView, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { View, ScrollView, KeyboardAvoidingView, Platform, Image, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { TextField, Button, Banner } from '../../components/ui';
 import { AuthService } from '../../services';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Phone, Key } from 'lucide-react-native';
+import { Phone, Key, ArrowRight, Info } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
 
 // Convert User to Agent
@@ -19,14 +19,13 @@ const userToAgent = (user: any) => ({
   localisationPoint: user.localisation_point,
 });
 
-// PIN de test pour la connexion : 1234
 interface LoginFormData {
   telephone: string;
-  pin: string;
+  password: string;
 }
 
 export function LoginScreen() {
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const navigation = useNavigation();
   const setAgent = useSessionStore((state) => state.setAgent);
   const [isLoading, setIsLoading] = useState(false);
@@ -41,17 +40,17 @@ export function LoginScreen() {
     mode: 'onChange',
     defaultValues: {
       telephone: '',
-      pin: '',
+      password: '',
     },
   });
 
   const telephone = watch('telephone');
-  const pin = watch('pin');
+  const password = watch('password');
 
   const isFormValid = () => {
-    const hasTelephone = telephone.length >= 8;
-    const hasPin = pin.length >= 4 && pin.length <= 6 && /^\d+$/.test(pin);
-    return hasTelephone && hasPin && !errors.telephone && !errors.pin;
+    const hasTelephone = telephone.replace(/\D/g, '').length >= 8;
+    const hasPassword = password.length >= 6;
+    return hasTelephone && hasPassword && !errors.telephone && !errors.password;
   };
 
   const onSubmit = async (data: LoginFormData) => {
@@ -62,12 +61,12 @@ export function LoginScreen() {
       const cleanTelephone = data.telephone.replace(/\D/g, '');
       const { token, user } = await AuthService.login({
         telephone: cleanTelephone,
-        password: data.pin,
+        password: data.password,
       });
       const agent = userToAgent(user);
       setAgent(agent, user);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Une erreur est survenue');
+    } catch (err: any) {
+      setError(err?.response?.data?.message || err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
       setIsLoading(false);
     }
@@ -79,43 +78,52 @@ export function LoginScreen() {
       style={{ flex: 1 }}
     >
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={{
-          flex: 1,
-          justifyContent: 'center',
-          paddingHorizontal: spacing.xl,
-          backgroundColor: colors.background,
+          flexGrow: 1,
+          backgroundColor: '#F6F7F4',
         }}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={{ marginBottom: spacing.xl }}>
-          <View style={{ marginBottom: spacing.xl, alignItems: 'center' }}>
-            <Image
-              source={require('../../assets/images/lg-illustration.png')}
-              style={{
-                width: 280,
-                height: 200,
-                resizeMode: 'contain',
-                marginBottom: spacing.lg,
-              }}
-            />
-          </View>
-
-          {error && (
-            <View style={{ marginBottom: spacing.lg }}>
-              <Banner
-                variant="warning"
-                text={error}
+        {/* Bandeau de marque */}
+        <View style={styles.headerGradient}>
+          <View style={styles.headerContent}>
+            {/* Logo dans un badge rond */}
+            <View style={styles.logoBadge}>
+              <Image
+                source={require('../../assets/images/logo.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
               />
+            </View>
+            
+            <Text style={styles.appName}>MobiTrace</Text>
+            <Text style={styles.tagline}>Votre registre numérique</Text>
+          </View>
+        </View>
+
+        {/* Zone de formulaire */}
+        <View style={styles.formContainer}>
+          <Text style={styles.formTitle}>Connexion</Text>
+          <Text style={styles.formSubtitle}>Accédez à votre espace</Text>
+
+          {/* Bandeau d'erreur */}
+          {error && (
+            <View style={styles.errorBanner}>
+              <Info size={20} color="#B3462C" />
+              <Text style={styles.errorText}>{error}</Text>
             </View>
           )}
 
+          {/* Champ téléphone */}
           <TextField
             name="telephone"
-            control={control}
+            control={control as any}
             label="Numéro de téléphone"
             placeholder="+226 XXX XXX XXX"
-            icon={<Phone size={20} color={colors.inkSoft} />}
+            icon={<Phone size={20} color="#5C6B63" />}
             mask={PHONE_MASK}
-            keyboardType="numeric"
+            keyboardType="phone-pad"
             rules={{
               required: 'Le numéro de téléphone est requis',
             }}
@@ -123,51 +131,163 @@ export function LoginScreen() {
             helperVariant={errors.telephone ? 'danger' : 'neutral'}
           />
 
+          {/* Champ mot de passe */}
           <TextField
-            name="pin"
-            control={control}
-            label="Code PIN"
-            placeholder="••••"
-            icon={<Key size={20} color={colors.inkSoft} />}
+            name="password"
+            control={control as any}
+            label="Mot de passe"
+            placeholder="Entrez votre mot de passe"
+            icon={<Key size={20} color="#5C6B63" />}
             secure
-            keyboardType="numeric"
-            maxLength={6}
+            keyboardType="default"
             rules={{
-              required: 'Le code PIN est requis',
+              required: 'Le mot de passe est requis',
               minLength: {
-                value: 4,
-                message: 'Le PIN doit contenir entre 4 et 6 chiffres',
-              },
-              maxLength: {
                 value: 6,
-                message: 'Le PIN doit contenir entre 4 et 6 chiffres',
-              },
-              pattern: {
-                value: /^\d{4,6}$/,
-                message: 'Le PIN doit contenir uniquement des chiffres',
+                message: 'Le mot de passe doit contenir au moins 6 caractères',
               },
             }}
-            helperText={errors.pin?.message}
-            helperVariant={errors.pin ? 'danger' : 'neutral'}
+            helperText={errors.password?.message}
+            helperVariant={errors.password ? 'danger' : 'neutral'}
           />
 
-          <View style={{ alignItems: 'flex-end', marginTop: spacing.xs }}>
-            <Button
-              variant="text"
-              label="PIN oublié ?"
-              onPress={() => navigation.navigate('ForgotPin' as never)}
-            />
-          </View>
+          {/* Lien mot de passe oublié */}
+          <TouchableOpacity onPress={() => navigation.navigate('ForgotPin' as never)}>
+            <Text style={styles.forgotPassword}>Mot de passe oublié ?</Text>
+          </TouchableOpacity>
 
+          {/* Bouton connexion */}
           <Button
             variant="primary"
             label="Se connecter"
             onPress={handleSubmit(onSubmit)}
             disabled={!isFormValid() || isLoading}
-            style={{ marginTop: spacing.lg }}
+            style={styles.loginButton}
           />
+
+          {/* Lien vers inscription */}
+          <View style={styles.registerContainer}>
+            <Text style={styles.registerText}>Pas encore de compte ?</Text>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Register' as never)}
+              style={styles.registerLink}
+            >
+              <Text style={styles.registerLinkText}>Créer un compte</Text>
+              <ArrowRight size={18} color="#0E6B4F" style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  headerGradient: {
+    backgroundColor: '#0E6B4F',
+    paddingTop: 60,
+    paddingBottom: 80,
+    paddingHorizontal: 24,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
+  headerContent: {
+    alignItems: 'center',
+  },
+  logoBadge: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  logoImage: {
+    width: 50,
+    height: 50,
+  },
+  appName: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: 8,
+    fontFamily: 'Sora',
+  },
+  tagline: {
+    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontFamily: 'Inter',
+  },
+  formContainer: {
+    flex: 1,
+    backgroundColor: '#F6F7F4',
+    paddingHorizontal: 24,
+    paddingTop: 32,
+  },
+  formTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#142B22',
+    marginBottom: 8,
+    fontFamily: 'Sora',
+  },
+  formSubtitle: {
+    fontSize: 16,
+    color: '#5C6B63',
+    marginBottom: 24,
+    fontFamily: 'Inter',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F6E4DE',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginBottom: 24,
+  },
+  errorText: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 14,
+    color: '#B3462C',
+    fontFamily: 'Inter',
+  },
+  forgotPassword: {
+    fontSize: 14,
+    color: '#0E6B4F',
+    fontWeight: '600',
+    textAlign: 'right',
+    marginBottom: 24,
+    fontFamily: 'Inter',
+  },
+  loginButton: {
+    backgroundColor: '#0E6B4F',
+    shadowColor: '#0E6B4F',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+    marginBottom: 32,
+  },
+  registerContainer: {
+    alignItems: 'center',
+  },
+  registerText: {
+    fontSize: 14,
+    color: '#94A199',
+    marginBottom: 8,
+    fontFamily: 'Inter',
+  },
+  registerLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  registerLinkText: {
+    fontSize: 16,
+    color: '#0E6B4F',
+    fontWeight: '600',
+    fontFamily: 'Inter',
+  },
+});
