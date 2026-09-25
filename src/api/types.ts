@@ -82,6 +82,7 @@ export interface Client {
   nationalite: string | null;
   type_piece: string | null;
   numero_piece: string | null;
+  date_delivrance_piece: string | null;
   date_expiration_piece: string | null;
   nombre_transactions?: number;
   derniere_transaction_at?: string | null;
@@ -148,7 +149,10 @@ export interface CreateTransactionRequest {
   nationalite?: string | null;
   type_piece?: string | null;
   numero_piece?: string | null;
+  date_delivrance_piece?: string | null;
   date_expiration_piece?: string | null;
+  cni_recto?: string | null;
+  cni_verso?: string | null;
   reseau_id: string;
   type_operation: TransactionType;
   montant: number;
@@ -171,6 +175,8 @@ export interface TransactionListQuery {
   reseau_id?: string;
   type_operation?: TransactionType;
   statut?: TransactionStatus;
+  sort_by?: string;
+  sort_order?: string;
   page?: number;
   per_page?: number;
 }

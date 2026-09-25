@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { TransactionListItem } from '../../components/feature/TransactionListItem';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Plus, History, Clock, Eye, EyeOff, Calendar, TrendingUp, TrendingDown, BarChart3, ChevronRight, AlertCircle } from 'lucide-react-native';
+import { Plus, History, Clock, Eye, EyeOff, Calendar, TrendingUp, TrendingDown, BarChart3, ChevronRight, AlertCircle, Camera } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -90,7 +90,7 @@ export function HomeScreen() {
           </View>
           <View style={[styles.networkCard, { backgroundColor: 'rgba(255, 255, 255, 0.12)' }]}>
             <Text style={[typography.micro, { color: 'rgba(255, 255, 255, 0.7)', fontWeight: '600', textTransform: 'uppercase' }]}>
-              Telecel Cash
+              Telecel Money
             </Text>
             <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 4 }]}>
               {showBalances ? `${getNetworkBalance('TM')} FCFA` : '••• FCFA'}
@@ -157,6 +157,17 @@ export function HomeScreen() {
           </Text>
         </Pressable>
       </View>
+      <Pressable
+        style={[styles.actionButtonScan, { backgroundColor: colors.forest }]}
+        onPress={() => (navigation as any).navigate('Transactions', { screen: 'CNIBScannerTest' })}
+      >
+        <View style={styles.actionButtonIcon}>
+          <Camera size={24} color={colors.surface} />
+        </View>
+        <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginTop: 8 }]}>
+          Scanner CNIB
+        </Text>
+      </Pressable>
     </View>
   );
 
@@ -424,6 +435,17 @@ const styles = StyleSheet.create({
     padding: 16,
     alignItems: 'center',
     borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  actionButtonScan: {
+    borderRadius: 16,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,

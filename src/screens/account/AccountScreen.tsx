@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Button, Avatar } from '../../components/ui';
+import { ProfilePhotoPicker } from '../../components/feature';
 import AuthService from '../../services/AuthService';
 import { User as UserType } from '../../api/types';
 import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X } from 'lucide-react-native';
@@ -17,11 +18,11 @@ export function AccountScreen() {
   const [isLoadingUser, setIsLoadingUser] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [editedPhoto, setEditedPhoto] = useState<string>('');
   const [editedData, setEditedData] = useState({
     name: '',
     email: '',
     localisation_point: '',
-    telephone: '',
   });
 
   useEffect(() => {
@@ -58,12 +59,14 @@ export function AccountScreen() {
         email: userDetails.email || '',
         localisation_point: userDetails.localisation_point || '',
       });
+      setEditedPhoto(userDetails.photo || '');
       setIsEditing(true);
     }
   };
 
   const handleCancel = () => {
     setIsEditing(false);
+    setEditedPhoto('');
     setEditedData({
       name: '',
       email: '',
@@ -80,8 +83,10 @@ export function AccountScreen() {
         name: editedData.name,
         email: editedData.email,
         localisation_point: editedData.localisation_point,
+        photo: editedPhoto || null,
       });
       setUserDetails(updatedUser);
+      setEditedPhoto('');
       setIsEditing(false);
       Alert.alert('Succès', 'Profil mis à jour avec succès');
     } catch (error) {
@@ -177,11 +182,20 @@ export function AccountScreen() {
         <View style={[styles.profileHeader, { backgroundColor: colors.forest }]}>
           <View style={styles.profileContent}>
             <View style={styles.avatar}>
-              <Avatar
-                size={72}
-                source={userDetails?.photo || undefined}
-                initials={getInitials(getDisplayName())}
-              />
+              {isEditing ? (
+                <ProfilePhotoPicker
+                  currentPhoto={editedPhoto}
+                  onPhotoSelected={setEditedPhoto}
+                  size={72}
+                  editable={true}
+                />
+              ) : (
+                <Avatar
+                  size={72}
+                  source={userDetails?.photo || undefined}
+                  initials={getInitials(getDisplayName())}
+                />
+              )}
             </View>
             <Text style={[typography.h1, { color: colors.surface, fontWeight: '700', marginTop: 16 }]}>
               {getDisplayName()}

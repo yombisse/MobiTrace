@@ -46,15 +46,17 @@ export function RegisterScreen() {
   const isFormValid = () => {
     const hasName = watch('name').length >= 2;
     const hasTelephone = watch('telephone').replace(/\D/g, '').length >= 8;
-    const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(watch('email'));
-    const hasPassword = password.length >= 8;
-    const hasConfirmPassword = password_confirmation.length >= 8;
+    const emailValue = watch('email');
+    // Email facultatif : si rempli, doit être valide
+    const hasValidEmail = !emailValue || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue);
+    const hasPassword = password.length >= 6;
+    const hasConfirmPassword = password_confirmation.length >= 6;
     const passwordsMatch = password === password_confirmation && password.length > 0;
-    
+
     return (
       hasName &&
       hasTelephone &&
-      hasEmail &&
+      hasValidEmail &&
       hasPassword &&
       hasConfirmPassword &&
       passwordsMatch &&
@@ -75,7 +77,7 @@ export function RegisterScreen() {
       const { token, user } = await AuthService.register({
         name: data.name,
         telephone: cleanTelephone,
-        email: data.email || undefined,
+        email: data.email,
         password: data.password,
         password_confirmation: data.password_confirmation,
       });
@@ -88,10 +90,30 @@ export function RegisterScreen() {
         photo: user.photo,
         localisationPoint: user.localisation_point,
       };
-      
+
       setAgent(agent, user);
     } catch (err: any) {
-      setError(err?.response?.data?.message || err instanceof Error ? err.message : 'Une erreur est survenue');
+      // Gestion améliorée des erreurs
+      if (err?.response?.status === 422) {
+        const errors = err?.response?.data?.errors;
+        if (errors?.email) {
+          setError(Array.isArray(errors.email) ? errors.email[0] : errors.email);
+        } else if (errors?.telephone) {
+          setError(Array.isArray(errors.telephone) ? errors.telephone[0] : errors.telephone);
+        } else if (errors?.password) {
+          setError(Array.isArray(errors.password) ? errors.password[0] : errors.password);
+        } else if (errors?.name) {
+          setError(Array.isArray(errors.name) ? errors.name[0] : errors.name);
+        } else {
+          setError('Informations invalides. Veuillez vérifier vos données.');
+        }
+      } else if (err?.response?.data?.message) {
+        setError(err.response.data.message);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Une erreur est survenue lors de l\'inscription. Veuillez réessayer.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -107,6 +129,7 @@ export function RegisterScreen() {
         contentContainerStyle={{
           flexGrow: 1,
           backgroundColor: '#F6F7F4',
+          paddingBottom:60,
         }}
         keyboardShouldPersistTaps="handled"
       >
@@ -185,7 +208,7 @@ export function RegisterScreen() {
           <TextField
             name="email"
             control={control as any}
-            label="Email (optionnel)"
+            label="Email (facultatif)"
             placeholder="exemple@email.com"
             icon={<Mail size={20} color="#5C6B63" />}
             keyboardType="email-address"
@@ -204,15 +227,15 @@ export function RegisterScreen() {
             name="password"
             control={control as any}
             label="Mot de passe"
-            placeholder="Min. 8 caractères"
+            placeholder="Min. 6 caractères"
             icon={<Key size={20} color="#5C6B63" />}
             secure
             keyboardType="default"
             rules={{
               required: 'Le mot de passe est requis',
               minLength: {
-                value: 8,
-                message: 'Le mot de passe doit contenir au moins 8 caractères',
+                value: 6,
+                message: 'Le mot de passe doit contenir au moins 6 caractères',
               },
             }}
             helperText={errors.password?.message}
@@ -230,6 +253,10 @@ export function RegisterScreen() {
             keyboardType="default"
             rules={{
               required: 'La confirmation du mot de passe est requise',
+              minLength: {
+                value: 6,
+                message: 'Le mot de passe doit contenir au moins 6 caractères',
+              },
               validate: (value) => value === password || 'Les mots de passe ne correspondent pas',
             }}
             helperText={errors.password_confirmation?.message}

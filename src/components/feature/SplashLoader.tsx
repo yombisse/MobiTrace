@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {
   useSharedValue,
@@ -49,7 +49,7 @@ export function SplashLoader() {
     >
       <View style={styles.container}>
         <View style={styles.logoContainer}>
-          <Text style={styles.logo}>MT</Text>
+          <Image source={require('../../assets/images/logo.png')} style={styles.logo} resizeMode="contain" />
         </View>
         <Text
           style={[
@@ -57,7 +57,7 @@ export function SplashLoader() {
             { color: 'rgba(255, 255, 255, 0.8)', marginTop: 16 },
           ]}
         >
-          Votre registre digital
+          Votre registre numérique
         </Text>
         <View style={styles.dotsContainer}>
           <AnimatedDot delay={0} />
@@ -84,9 +84,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logo: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#FFFFFF',
+    width: 60,
+    height: 60,
   },
   dotsContainer: {
     flexDirection: 'row',

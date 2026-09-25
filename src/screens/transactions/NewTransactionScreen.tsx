@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, Text, ActivityIndicator, SafeAreaView } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, ActivityIndicator, SafeAreaView, Alert } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useForm, Controller } from 'react-hook-form';
 import { useTheme } from '../../theme';
@@ -9,7 +9,7 @@ import { SectionHeader } from '../../components/layout/SectionHeader';
 import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import { Banner } from '../../components/ui/Banner';
-import { PaymentServiceSelector, AmountInput, ConfirmationSheet } from '../../components/feature';
+import { PaymentServiceSelector, AmountInput, CNIBPhotoPicker } from '../../components/feature';
 import { useReseaux } from '../../hooks/useReseaux';
 import { useClientLookup } from '../../hooks/useClientLookup';
 import { useCreateTransaction } from '../../hooks/useCreateTransaction';
@@ -18,6 +18,13 @@ import { useCancelTransaction } from '../../hooks/useCancelTransaction';
 import { Phone, CheckCircle2, AlertCircle } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
 import { Transaction, Client } from '../../api/types';
+import { scanCNIB } from '../../api/clients';
+
+interface Reseau {
+  id: string;
+  nom: string;
+  code: string;
+}
 
 interface FormData {
   typeOperation: 'depot' | 'retrait';
@@ -26,6 +33,14 @@ interface FormData {
   telephone: string;
   nom: string;
   prenoms: string;
+  dateNaissance: string;
+  nationalite: string;
+  typePiece: string;
+  numeroPiece: string;
+  dateDelivrancePiece: string;
+  dateExpirationPiece: string;
+  cniRecto: string;
+  cniVerso: string;
   soldeApresOperation: string;
   note: string;
   motif: string;
@@ -45,16 +60,20 @@ export function NewTransactionScreen() {
   const prefillClient = params?.client as Client | undefined;
   
   const [typeOperation, setTypeOperation] = useState<'depot' | 'retrait'>('depot');
-  const [showConfirmation, setShowConfirmation] = useState(false);
-  const [confirmationData, setConfirmationData] = useState<{ amount: string; clientName: string; transactionId: string } | null>(null);
   const [genericError, setGenericError] = useState<string | null>(null);
+  const [rectoUri, setRectoUri] = useState<string | null>(null);
+  const [versoUri, setVersoUri] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanSuccess, setScanSuccess] = useState(false);
 
-  const { data: reseaux, isLoading: reseauxLoading } = useReseaux();
+  const { data: reseaux, isLoading: reseauxLoading, refetch: refetchReseaux } = useReseaux();
   const { mutate: createMutate, isPending: createPending } = useCreateTransaction();
   const { mutate: updateMutate, isPending: updatePending } = useUpdateTransaction();
   const { mutate: cancelMutate, isPending: cancelPending } = useCancelTransaction();
 
   const isPending = createPending || updatePending || cancelPending;
+
+  const [telephoneValue, setTelephoneValue] = useState(prefillClient?.telephone || existingTransaction?.client?.telephone || '');
 
   const {
     control,
@@ -69,9 +88,17 @@ export function NewTransactionScreen() {
       typeOperation: existingTransaction?.type_operation || 'depot',
       reseauId: existingTransaction?.reseau?.id || '',
       montant: existingTransaction ? String(parseFloat(String(existingTransaction.montant).replace(/\s/g, '').replace(',', '.'))) : '',
-      telephone: prefillClient?.telephone || existingTransaction?.client?.telephone || '',
+      telephone: telephoneValue,
       nom: prefillClient?.nom || existingTransaction?.client?.nom || '',
       prenoms: prefillClient?.prenoms || existingTransaction?.client?.prenoms || '',
+      dateNaissance: '',
+      nationalite: '',
+      typePiece: '',
+      numeroPiece: '',
+      dateDelivrancePiece: '',
+      dateExpirationPiece: '',
+      cniRecto: '',
+      cniVerso: '',
       soldeApresOperation: existingTransaction?.solde_apres_operation ? String(parseFloat(String(existingTransaction.solde_apres_operation).replace(/\s/g, '').replace(',', '.'))) : '',
       note: existingTransaction?.note || '',
       motif: '',
@@ -93,15 +120,24 @@ export function NewTransactionScreen() {
   const solde = watch('soldeApresOperation');
   const note = watch('note');
 
-  const { data: clientLookup, isLoading: clientLookupLoading } = useClientLookup(telephone);
+  const { data: clientLookup, isLoading: clientLookupLoading } = useClientLookup(telephoneValue);
 
-  // Pré-remplissage silencieux des champs Nom/Prénoms quand client trouvé
+  // Pré-remplissage silencieux des champs quand client trouvé
   useEffect(() => {
-    if (clientLookup?.found && clientLookup.client && !nom && !prenoms) {
+    console.log('Client lookup data:', clientLookup);
+    console.log('Telephone value:', telephone);
+    if (clientLookup?.found && clientLookup.client) {
+      console.log('Client found, prefilling fields:', clientLookup.client);
       setValue('nom', clientLookup.client.nom || '');
       setValue('prenoms', clientLookup.client.prenoms || '');
+      setValue('dateNaissance', clientLookup.client.date_naissance || '');
+      setValue('nationalite', clientLookup.client.nationalite || '');
+      setValue('typePiece', clientLookup.client.type_piece || '');
+      setValue('numeroPiece', clientLookup.client.numero_piece || '');
+      setValue('dateDelivrancePiece', clientLookup.client.date_delivrance_piece || '');
+      setValue('dateExpirationPiece', clientLookup.client.date_expiration_piece || '');
     }
-  }, [clientLookup, nom, prenoms, setValue]);
+  }, [clientLookup, setValue]);
 
   // Réinitialiser le formulaire quand le client pré-rempli change
   useEffect(() => {
@@ -112,6 +148,58 @@ export function NewTransactionScreen() {
     }
   }, [prefillClient, setValue]);
 
+  const handleScanCNIB = async () => {
+    if (!rectoUri || !versoUri) {
+      Alert.alert('Erreur', 'Veuillez capturer le recto et le verso de la CNI');
+      return;
+    }
+
+    setIsScanning(true);
+    setGenericError(null);
+
+    try {
+      const result = await scanCNIB({ recto: rectoUri, verso: versoUri });
+
+      if (result.success && result.data) {
+        const data = result.data;
+
+        // Préremplir les champs avec les données extraites
+        if (data.nom) setValue('nom', data.nom);
+        if (data.prenoms) setValue('prenoms', data.prenoms);
+        if (data.date_naissance) setValue('dateNaissance', data.date_naissance);
+        if (data.nationalite) setValue('nationalite', data.nationalite);
+        if (data.type_piece) setValue('typePiece', data.type_piece);
+        if (data.numero_piece) setValue('numeroPiece', data.numero_piece);
+        if (data.date_delivrance_piece) setValue('dateDelivrancePiece', data.date_delivrance_piece);
+        if (data.date_expiration_piece) setValue('dateExpirationPiece', data.date_expiration_piece);
+
+        // Stocker les URIs dans le formulaire
+        setValue('cniRecto', rectoUri);
+        setValue('cniVerso', versoUri);
+
+        setScanSuccess(true);
+        Alert.alert(
+          'Succès',
+          'Informations extraites de la pièce. Vérifiez-les avant de continuer.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        Alert.alert('Erreur', 'Impossible d\'extraire les informations de la pièce');
+      }
+    } catch (error: any) {
+      console.error('Scan CNIB error:', error);
+      const errorMessage = error.response?.data?.message || error.message || 'Erreur lors du scan';
+      setGenericError(errorMessage);
+      Alert.alert(
+        'Erreur de scan',
+        errorMessage + '\n\nCertaines informations n\'ont pas pu être lues. Vérifiez et complétez les champs manuellement.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
   const formatAmount = (amount: number | string | null | undefined): string => {
     if (amount === null || amount === undefined) return '0 FCFA';
     const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
@@ -120,54 +208,56 @@ export function NewTransactionScreen() {
   };
 
   const handleSubmit = () => {
+    console.log('handleSubmit called, mode:', mode);
     setGenericError(null);
 
     if (mode === 'create') {
-      createMutate(
-        {
-          telephone: telephone.replace(/\D/g, ''),
-          nom: nom || undefined,
-          prenoms: prenoms || undefined,
-          reseau_id: reseauId,
-          type_operation: typeOperation,
-          montant: Number(montant),
-          solde_apres_operation: solde ? Number(solde) : undefined,
-          note: note || undefined,
-        },
-        {
-          onSuccess: (data) => {
-            console.log('Transaction créée avec succès:', data);
-            const clientName = `${data.client.prenoms ?? ''} ${data.client.nom ?? ''}`.trim() || data.client.telephone;
-            const montantValue = typeof data.transaction.montant === 'string'
-              ? parseFloat(data.transaction.montant)
-              : data.transaction.montant;
-            setConfirmationData({
-              amount: formatAmount(montantValue),
-              clientName,
-              transactionId: data.transaction.id,
-            });
-            setShowConfirmation(true);
-          },
-          onError: (error: any) => {
-            if (error.response?.status === 422 && error.response?.data?.errors) {
-              const apiErrors = error.response.data.errors;
-              Object.keys(apiErrors).forEach((field) => {
-                const fieldName = field as keyof FormData;
-                try {
-                  setError(fieldName, {
-                    type: 'manual',
-                    message: Array.isArray(apiErrors[field]) ? apiErrors[field][0] : apiErrors[field],
-                  });
-                } catch (e) {
-                  console.log('Cannot set error for field:', fieldName);
-                }
-              });
-            } else {
-              setGenericError('Une erreur est survenue, réessayez.');
-            }
-          },
-        }
-      );
+      // Valider le formulaire avant d'ouvrir le récapitulatif
+      const hasTelephone = telephone.replace(/\D/g, '').length >= 8;
+      const hasReseauId = watch('reseauId') !== '';
+      const montantNum = parseInt(watch('montant') || '0', 10);
+      const hasValidAmount = montantNum > 0;
+
+      console.log('Validation:', { hasTelephone, hasReseauId, hasValidAmount });
+
+      if (!hasTelephone) {
+        setError('telephone', { type: 'manual', message: 'Le numéro de téléphone est requis' });
+        return;
+      }
+      if (!hasReseauId) {
+        setError('reseauId', { type: 'manual', message: 'Le réseau est requis' });
+        return;
+      }
+      if (!hasValidAmount) {
+        setError('montant', { type: 'manual', message: 'Le montant doit être supérieur à 0' });
+        return;
+      }
+
+      // Naviguer vers l'écran de consentement
+      console.log('Form valid, navigating to ConsentScreen');
+      
+      // Trouver les données du réseau
+      const selectedReseau = reseaux?.find(r => r.id === reseauId);
+      
+      (navigation.navigate as any)('Consent', {
+        typeOperation,
+        montant,
+        telephone,
+        nom,
+        prenoms,
+        dateNaissance: watch('dateNaissance'),
+        nationalite: watch('nationalite'),
+        typePiece: watch('typePiece'),
+        numeroPiece: watch('numeroPiece'),
+        dateDelivrancePiece: watch('dateDelivrancePiece'),
+        dateExpirationPiece: watch('dateExpirationPiece'),
+        cniRecto: rectoUri || undefined,
+        cniVerso: versoUri || undefined,
+        reseauId,
+        solde,
+        note,
+        reseau: selectedReseau,
+      });
     } else if (mode === 'edit' && existingTransaction) {
       updateMutate(
         {
@@ -182,15 +272,13 @@ export function NewTransactionScreen() {
         {
           onSuccess: (data) => {
             const clientName = `${data.client?.prenoms ?? ''} ${data.client?.nom ?? ''}`.trim() || data.client?.telephone || 'Client';
-            const montantValue = typeof data.montant === 'string'
+            const montantNum = typeof data.montant === 'string'
               ? parseFloat(data.montant)
               : data.montant;
-            setConfirmationData({
-              amount: formatAmount(montantValue),
-              clientName,
-              transactionId: data.id,
-            });
-            setShowConfirmation(true);
+            // Navigate back after success
+            setTimeout(() => {
+              navigation.goBack();
+            }, 2000);
           },
           onError: (error: any) => {
             setGenericError('Une erreur est survenue lors de la modification.');
@@ -208,15 +296,9 @@ export function NewTransactionScreen() {
         {
           onSuccess: (data) => {
             const clientName = `${data.client?.prenoms ?? ''} ${data.client?.nom ?? ''}`.trim() || data.client?.telephone || 'Client';
-            const montantValue = typeof data.montant === 'string'
+            const montantNum = typeof data.montant === 'string'
               ? parseFloat(data.montant)
               : data.montant;
-            setConfirmationData({
-              amount: formatAmount(montantValue),
-              clientName,
-              transactionId: data.id,
-            });
-            setShowConfirmation(true);
           },
           onError: (error: any) => {
             setGenericError('Une erreur est survenue lors de l\'annulation.');
@@ -227,42 +309,21 @@ export function NewTransactionScreen() {
   };
 
   const handleViewDetail = () => {
-    setShowConfirmation(false);
-    if (confirmationData) {
-      // Navigate to TransactionsList regardless of previous screen
-      (navigation as any).reset({
-        index: 0,
-        routes: [
-          { name: 'Accueil' },
-          { name: 'Transactions', params: { screen: 'TransactionsList' } }
-        ],
+    if (existingTransaction) {
+      (navigation.navigate as any)('TransactionDetail', {
+        transactionId: existingTransaction.id,
       });
     }
   };
 
   const handleBack = () => {
-    // Si on vient de la fiche client, retourner vers TransactionsList
-    if (prefillClient) {
-      (navigation as any).reset({
-        index: 0,
-        routes: [
-          { name: 'Accueil' },
-          { name: 'Transactions', params: { screen: 'TransactionsList' } }
-        ],
-      });
-    } else {
-      navigation.goBack();
-    }
+    console.log('handleBack called, mode:', mode, 'prefillClient:', prefillClient);
+    navigation.goBack();
   };
 
   const handleNewTransaction = () => {
-    setShowConfirmation(false);
-    if (mode === 'create') {
-      reset();
-      setConfirmationData(null);
-    } else {
-      navigation.goBack();
-    }
+    reset();
+    setTypeOperation('depot');
   };
 
   const getScreenTitle = () => {
@@ -294,12 +355,12 @@ export function NewTransactionScreen() {
     if (mode === 'create') {
       const hasTelephone = telephone.replace(/\D/g, '').length >= 8;
       const hasReseauId = watch('reseauId') !== '';
-      const montantValue = parseInt(watch('montant') || '0', 10);
-      const hasValidAmount = montantValue > 0;
+      const montantNum = parseInt(watch('montant') || '0', 10);
+      const hasValidAmount = montantNum > 0;
       return hasTelephone && hasReseauId && hasValidAmount;
     } else if (mode === 'edit') {
-      const montantValue = parseInt(watch('montant') || '0', 10);
-      const hasValidAmount = montantValue > 0;
+      const montantNum = parseInt(watch('montant') || '0', 10);
+      const hasValidAmount = montantNum > 0;
       const hasMotif = note.trim().length > 0;
       return hasValidAmount && hasMotif;
     } else if (mode === 'cancel') {
@@ -352,6 +413,7 @@ export function NewTransactionScreen() {
                       selectedId={field.value}
                       onSelect={field.onChange}
                       loading={reseauxLoading}
+                      onReseauCreated={() => refetchReseaux()}
                     />
                     {errors.reseauId && (
                       <View style={[NewTransactionScreenStyles.errorRow, { marginTop: spacing.sm }]}>
@@ -430,7 +492,10 @@ export function NewTransactionScreen() {
                     mask={PHONE_MASK}
                     keyboardType="numeric"
                     value={field.value}
-                    onChangeText={field.onChange}
+                    onChangeText={(text) => {
+                      setTelephoneValue(text);
+                      field.onChange(text);
+                    }}
                     helperText={
                       errors.telephone?.message || (
                         clientLookupLoading
@@ -445,6 +510,29 @@ export function NewTransactionScreen() {
                 </View>
               )}
             />
+
+            {/* Afficher les champs de scan uniquement si le client n'existe pas */}
+            {!clientLookup?.found && (
+              <>
+                <CNIBPhotoPicker
+                  rectoUri={rectoUri}
+                  versoUri={versoUri}
+                  onRectoChange={setRectoUri}
+                  onVersoChange={setVersoUri}
+                  onScan={handleScanCNIB}
+                  isScanning={isScanning}
+                />
+
+                {scanSuccess && (
+                  <View style={[NewTransactionScreenStyles.infoBanner, { backgroundColor: colors.mint }]}>
+                    <CheckCircle2 size={16} color={colors.forestDeep} />
+                    <Text style={[typography.caption, { color: colors.forestDeep, marginLeft: spacing.sm }]}>
+                      Informations extraites de la pièce. Vérifiez-les avant de continuer.
+                    </Text>
+                  </View>
+                )}
+              </>
+            )}
 
             <Controller
               name="nom"
@@ -466,6 +554,87 @@ export function NewTransactionScreen() {
                 <TextField
                   label="Prénoms (Optionnel)"
                   placeholder="Prénoms du client"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                />
+              )}
+            />
+
+            <Controller
+              name="dateNaissance"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  label="Date de naissance (Optionnel)"
+                  placeholder="JJ/MM/AAAA"
+                  keyboardType="numeric"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                />
+              )}
+            />
+
+            <Controller
+              name="nationalite"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  label="Nationalité (Optionnel)"
+                  placeholder="Nationalité"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                />
+              )}
+            />
+
+            <Controller
+              name="typePiece"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  label="Type de pièce (Optionnel)"
+                  placeholder="CNIB, CNI-AES, etc."
+                  value={field.value}
+                  onChangeText={field.onChange}
+                />
+              )}
+            />
+
+            <Controller
+              name="numeroPiece"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  label="Numéro de pièce (Optionnel)"
+                  placeholder="Numéro de la pièce d'identité"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                />
+              )}
+            />
+
+            <Controller
+              name="dateDelivrancePiece"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  label="Date de délivrance (Optionnel)"
+                  placeholder="JJ/MM/AAAA"
+                  keyboardType="numeric"
+                  value={field.value}
+                  onChangeText={field.onChange}
+                />
+              )}
+            />
+
+            <Controller
+              name="dateExpirationPiece"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  label="Date d'expiration (Optionnel)"
+                  placeholder="JJ/MM/AAAA"
+                  keyboardType="numeric"
                   value={field.value}
                   onChangeText={field.onChange}
                 />
@@ -589,15 +758,6 @@ export function NewTransactionScreen() {
           iconRight={isPending ? <ActivityIndicator size="small" color="white" /> : undefined}
         />
       </View>
-
-      <ConfirmationSheet
-        visible={showConfirmation}
-        onClose={() => setShowConfirmation(false)}
-        amount={confirmationData?.amount || ''}
-        clientName={confirmationData?.clientName || ''}
-        onViewDetail={handleViewDetail}
-        onNewTransaction={handleNewTransaction}
-      />
     </SafeAreaView>
   );
 }
@@ -631,6 +791,24 @@ const NewTransactionScreenStyles = StyleSheet.create({
   errorRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  scanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    marginTop: 16,
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginTop: 16,
   },
   buttonContainer: {
     position: 'absolute',

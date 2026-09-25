@@ -3,7 +3,7 @@ import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, Linki
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
-import { CancelTransactionBottomSheet } from '../../components/ui/BottomSheet';
+import { CancelTransactionModal } from '../../components/ui/CancelTransactionModal';
 import { 
   ArrowLeft, 
   ArrowUp, 
@@ -115,6 +115,7 @@ export function TransactionDetailScreen() {
   };
 
   const handleCancelTransaction = () => {
+    console.log('handleCancelTransaction called, showCancelSheet:', showCancelSheet);
     setShowCancelSheet(true);
   };
 
@@ -262,6 +263,36 @@ export function TransactionDetailScreen() {
           </View>
         </View>
 
+        {/* Pièce d'identité Section */}
+        {transaction.client?.numero_piece && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.md }]}>
+              Pièce d'identité
+            </Text>
+            
+            <View style={styles.detailRow}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Numéro</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '500' }]}>
+                {transaction.client.numero_piece || 'N/A'}
+              </Text>
+            </View>
+            
+            <View style={[styles.detailRow, { borderTopColor: colors.line }]}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Date de délivrance</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '500' }]}>
+                {transaction.client.date_delivrance_piece ? dayjs(transaction.client.date_delivrance_piece).format('DD/MM/YYYY') : 'N/A'}
+              </Text>
+            </View>
+            
+            <View style={[styles.detailRow, { borderTopColor: colors.line }]}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Date d'expiration</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '500' }]}>
+                {transaction.client.date_expiration_piece ? dayjs(transaction.client.date_expiration_piece).format('DD/MM/YYYY') : 'N/A'}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Operation Details Section */}
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.md }]}>
@@ -375,7 +406,7 @@ export function TransactionDetailScreen() {
         </View>
       )}
 
-      <CancelTransactionBottomSheet
+      <CancelTransactionModal
         isVisible={showCancelSheet}
         onClose={() => setShowCancelSheet(false)}
         onConfirm={handleConfirmCancel}

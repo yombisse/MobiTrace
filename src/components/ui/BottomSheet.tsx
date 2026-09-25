@@ -50,9 +50,12 @@ export function CancelTransactionBottomSheet({
   };
 
   React.useEffect(() => {
+    console.log('BottomSheet isVisible changed:', isVisible);
     if (isVisible) {
+      console.log('Expanding bottom sheet');
       bottomSheetRef.current?.expand();
     } else {
+      console.log('Closing bottom sheet');
       bottomSheetRef.current?.close();
     }
   }, [isVisible]);

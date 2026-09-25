@@ -3,25 +3,50 @@ import TransactionService from '../services/TransactionService';
 import { TransactionListQuery } from '../api/types';
 
 interface UseTransactionsListParams {
-  typeOperation?: 'depot' | 'retrait';
-  telephone?: string;
+  type_operation?: 'depot' | 'retrait';
+  date_debut?: string;
+  date_fin?: string;
+  reseau_id?: string;
+  statut?: string;
+  sort_by?: string;
+  sort_order?: string;
 }
 
-export function useTransactionsList({ typeOperation, telephone }: UseTransactionsListParams) {
-  return useInfiniteQuery({
-    queryKey: ['transactions', typeOperation, telephone],
+export function useTransactionsList(params: UseTransactionsListParams = {}) {
+  const query = useInfiniteQuery({
+    queryKey: ['transactions', params],
     queryFn: async ({ pageParam = 1 }) => {
       const query: TransactionListQuery = {
         page: pageParam,
         per_page: 20,
       };
 
-      if (typeOperation) {
-        query.type_operation = typeOperation as 'depot' | 'retrait';
+      if (params.type_operation) {
+        query.type_operation = params.type_operation;
       }
 
-      if (telephone) {
-        query.telephone = telephone;
+      if (params.date_debut) {
+        query.date_debut = params.date_debut;
+      }
+
+      if (params.date_fin) {
+        query.date_fin = params.date_fin;
+      }
+
+      if (params.reseau_id) {
+        query.reseau_id = params.reseau_id;
+      }
+
+      if (params.statut) {
+        query.statut = params.statut as 'ENREGISTREE' | 'MODIFIEE' | 'ANNULEE';
+      }
+
+      if (params.sort_by) {
+        query.sort_by = params.sort_by;
+      }
+
+      if (params.sort_order) {
+        query.sort_order = params.sort_order;
       }
 
       const { transactions, meta } = await TransactionService.listTransactions(query);
@@ -35,4 +60,9 @@ export function useTransactionsList({ typeOperation, telephone }: UseTransaction
       return undefined;
     },
   });
+
+  return {
+    ...query,
+    refetch: query.refetch,
+  };
 }

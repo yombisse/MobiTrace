@@ -14,6 +14,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './src/theme';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,16 +30,18 @@ function App() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <SafeAreaProvider>
-            <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-              <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-              <RootNavigator />
-            </SafeAreaView>
-          </SafeAreaProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
+      <BottomSheetModalProvider>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <SafeAreaProvider>
+              <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+                <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+                <RootNavigator />
+              </SafeAreaView>
+            </SafeAreaProvider>
+          </ThemeProvider>
+        </QueryClientProvider>
+      </BottomSheetModalProvider>
     </GestureHandlerRootView>
   );
 }

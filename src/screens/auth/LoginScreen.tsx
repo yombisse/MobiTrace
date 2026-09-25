@@ -66,7 +66,25 @@ export function LoginScreen() {
       const agent = userToAgent(user);
       setAgent(agent, user);
     } catch (err: any) {
-      setError(err?.response?.data?.message || err instanceof Error ? err.message : 'Une erreur est survenue');
+      // Gestion améliorée des erreurs
+      if (err?.response?.status === 401) {
+        setError('Numéro de téléphone ou mot de passe incorrect. Veuillez vérifier vos informations.');
+      } else if (err?.response?.status === 422) {
+        const errors = err?.response?.data?.errors;
+        if (errors?.telephone) {
+          setError(Array.isArray(errors.telephone) ? errors.telephone[0] : errors.telephone);
+        } else if (errors?.password) {
+          setError(Array.isArray(errors.password) ? errors.password[0] : errors.password);
+        } else {
+          setError('Informations de connexion invalides.');
+        }
+      } else if (err?.response?.data?.message) {
+        setError(err.response.data.message);
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError('Une erreur est survenue lors de la connexion. Veuillez réessayer.');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -82,6 +100,7 @@ export function LoginScreen() {
         contentContainerStyle={{
           flexGrow: 1,
           backgroundColor: '#F6F7F4',
+          paddingBottom: 60,
         }}
         keyboardShouldPersistTaps="handled"
       >

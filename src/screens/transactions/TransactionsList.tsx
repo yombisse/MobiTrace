@@ -1,11 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { View, Text, SectionList, ActivityIndicator, StyleSheet, TextInput, Pressable } from 'react-native';
+import { View, Text, SectionList, ActivityIndicator, StyleSheet, TextInput, Pressable, Alert, Linking, BackHandler, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
-import { Bell, Filter, Search, ArrowUp, ArrowDown, Plus } from 'lucide-react-native';
+import { Bell, Filter, Search, ArrowUp, ArrowDown, Plus, FileDown, RefreshCw, RotateCcw } from 'lucide-react-native';
 import { useTransactionsList } from '../../hooks/useTransactionsList';
 import { FloatingActionButton } from '../../components/ui/FloatingActionButton';
+import { FilterPopover } from '../../components/feature';
+import { useTransactionFilters } from '../../hooks/useTransactionFilters';
+import { useReseaux } from '../../hooks/useReseaux';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 import { Transaction } from '../../api/types';
@@ -23,29 +26,72 @@ export function TransactionsList() {
   const navigation = useNavigation();
   const { colors, spacing, typography } = useTheme();
   const [telephone, setTelephone] = useState('');
-  const [debouncedTelephone, setDebouncedTelephone] = useState('');
-  const [activeTab, setActiveTab] = useState(0);
+  
+  const {
+    appliedFilters,
+    draftFilters,
+    setDraftFilters,
+    showFilterModal,
+    openFilterMenu,
+    closeFilterMenu,
+    applyFilters,
+    resetDraftFilters,
+    resetAllFilters,
+    removeFilter,
+    activeFilterCount,
+    toApiParams,
+    getFilterLabel,
+  } = useTransactionFilters();
 
-  const tabs = ['Tout', 'Dépôts', 'Retraits'];
-  const typeOperation = activeTab === 0 ? undefined : activeTab === 1 ? 'depot' : 'retrait';
+  const { data: reseaux } = useReseaux();
 
-  // Debounce telephone search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedTelephone(telephone);
-    }, 500); // 500ms delay
+  const apiParams = toApiParams();
 
-    return () => clearTimeout(timer);
-  }, [telephone]);
-
-  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage } = useTransactionsList({
-    typeOperation,
-    telephone: debouncedTelephone,
-  });
+  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage, refetch, isRefetching } = useTransactionsList(apiParams);
 
   const flatTransactions = useMemo(() => {
     return data?.pages.flatMap((page) => page.transactions) || [];
   }, [data]);
+
+  // Recherche locale sur les transactions déjà chargées
+  const filteredTransactions = useMemo(() => {
+    if (!telephone.trim()) {
+      return flatTransactions;
+    }
+
+    const searchTerm = telephone.toLowerCase().trim();
+    return flatTransactions.filter((transaction) => {
+      const clientPhone = transaction.client?.telephone || '';
+      const clientName = [transaction.client?.prenoms, transaction.client?.nom]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      const reference = transaction.reference?.toLowerCase() || '';
+
+      return (
+        clientPhone.includes(searchTerm) ||
+        clientName.includes(searchTerm) ||
+        reference.includes(searchTerm)
+      );
+    });
+  }, [flatTransactions, telephone]);
+
+  // Gestion du bouton retour Android pour fermer le menu
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showFilterModal) {
+        closeFilterMenu();
+        return true;
+      }
+      return false;
+    });
+    return () => backHandler.remove();
+  }, [showFilterModal, closeFilterMenu]);
+
+  // Recharger les transactions quand les filtres changent
+  useEffect(() => {
+    refetch();
+  }, [appliedFilters, refetch]);
 
   const formatAmount = (amount: number | string | null | undefined) => {
     if (amount === null || amount === undefined) return '0';
@@ -57,18 +103,20 @@ export function TransactionsList() {
   const { todayDepositsTotal, todayWithdrawalsTotal } = useMemo(() => {
     const today = dayjs().format('YYYY-MM-DD');
     const todays = flatTransactions.filter(
-      (t) => dayjs(t.created_at).format('YYYY-MM-DD') === today
+      (t) => t && dayjs(t.created_at).format('YYYY-MM-DD') === today
     );
     return {
       todayDepositsTotal: todays
-        .filter((t) => t.type_operation === 'depot')
+        .filter((t) => t && t.type_operation === 'depot')
         .reduce((sum, t) => {
+          if (!t || !t.montant) return sum;
           const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
           return sum + montant;
         }, 0),
       todayWithdrawalsTotal: todays
-        .filter((t) => t.type_operation === 'retrait')
+        .filter((t) => t && t.type_operation === 'retrait')
         .reduce((sum, t) => {
+          if (!t || !t.montant) return sum;
           const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
           return sum + montant;
         }, 0),
@@ -78,7 +126,7 @@ export function TransactionsList() {
   const groupedTransactions = useMemo(() => {
     const groups: Record<string, Transaction[]> = {};
 
-    flatTransactions.forEach((transaction) => {
+    filteredTransactions.forEach((transaction) => {
       const dateKey = dayjs(transaction.created_at).format('YYYY-MM-DD');
       if (!groups[dateKey]) {
         groups[dateKey] = [];
@@ -211,7 +259,7 @@ export function TransactionsList() {
   };
 
   const renderListFooter = () => {
-    if (flatTransactions.length === 0 || !hasNextPage) return null;
+    if (filteredTransactions.length === 0 || !hasNextPage) return null;
     return (
       <View style={styles.footerContainer}>
         {isFetchingNextPage ? (
@@ -221,6 +269,14 @@ export function TransactionsList() {
         )}
       </View>
     );
+  };
+
+  const handleRefresh = () => {
+    refetch();
+  };
+
+  const handleManualEntry = () => {
+    (navigation.navigate as any)('NewTransaction');
   };
 
   if (isLoading) {
@@ -237,12 +293,51 @@ export function TransactionsList() {
         <View style={styles.headerTitleRow}>
           <Text style={[typography.h1, { color: colors.ink, fontWeight: '700', fontSize: 24 }]}>Historique</Text>
           <View style={styles.headerActions}>
+            {activeFilterCount > 0 ? (
+              <Pressable
+                onPress={resetAllFilters}
+                style={[styles.iconButton, { borderColor: colors.line }]}
+                accessibilityLabel="Réinitialiser les filtres"
+              >
+                <RotateCcw size={22} color={colors.inkSoft} />
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => {
+                  console.log('Refresh button pressed');
+                  refetch();
+                }}
+                style={[styles.iconButton, { borderColor: colors.line }]}
+              >
+                <RefreshCw size={22} color={colors.inkSoft} />
+              </Pressable>
+            )}
+            <Pressable
+              onPress={() => {
+                console.log('Export button pressed, navigating to ExportScreen');
+                navigation.navigate('Export' as never);
+              }}
+              style={[styles.iconButton, { borderColor: colors.line }]}
+            >
+              <FileDown size={22} color={colors.inkSoft} />
+            </Pressable>
             <View style={[styles.iconButton, { borderColor: colors.line }]}>
               <Bell size={22} color={colors.inkSoft} />
             </View>
-            <View style={[styles.iconButton, { borderColor: colors.line }]}>
+            <Pressable
+              onPress={openFilterMenu}
+              style={[styles.iconButton, { borderColor: colors.line }]}
+              accessibilityLabel={`Filtres ${activeFilterCount > 0 ? `(${activeFilterCount} actifs)` : ''}`}
+            >
               <Filter size={22} color={colors.inkSoft} />
-            </View>
+              {activeFilterCount > 0 && (
+                <View style={[styles.filterBadge, { backgroundColor: colors.brick }]}>
+                  <Text style={[styles.filterBadgeText, { color: 'white', fontSize: 10, fontWeight: '700' }]}>
+                    {activeFilterCount}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
           </View>
         </View>
 
@@ -250,46 +345,24 @@ export function TransactionsList() {
           <Search size={18} color={colors.inkFaint} />
           <TextInput
             style={[typography.body, { color: colors.ink, marginLeft: spacing.sm, flex: 1 }]}
-            placeholder="Rechercher par numéro de téléphone..."
+            placeholder="Rechercher par nom ou téléphone…"
             placeholderTextColor={colors.inkFaint}
             value={telephone}
             onChangeText={setTelephone}
           />
         </View>
+      </View>
 
-        <View style={[styles.segmentedContainer, { backgroundColor: colors.background, borderColor: colors.line }]}>
-          {tabs.map((tab, index) => {
-            const isSelected = index === activeTab;
-            return (
-              <Pressable
-                key={index}
-                onPress={() => setActiveTab(index)}
-                style={[
-                  styles.segmentedOption,
-                  isSelected && {
-                    backgroundColor: colors.surface,
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.1,
-                    shadowRadius: 2,
-                    elevation: 1,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    typography.body,
-                    isSelected
-                      ? { color: colors.forestDeep, fontWeight: '600' }
-                      : { color: colors.inkSoft, fontWeight: '600' },
-                  ]}
-                >
-                  {tab}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {/* Résumé */}
+      <View style={[styles.summaryContainer, { backgroundColor: colors.background, borderBottomColor: colors.line }]}>
+        <Text style={[typography.caption, { color: colors.inkFaint }]}>
+          {filteredTransactions.length} transaction{filteredTransactions.length > 1 ? 's' : ''} · {formatAmount(
+            filteredTransactions.reduce((sum, t) => {
+              const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
+              return sum + montant;
+            }, 0)
+          )} FCFA
+        </Text>
       </View>
 
       {isError && (
@@ -298,12 +371,17 @@ export function TransactionsList() {
         </View>
       )}
 
-      {flatTransactions.length === 0 && !isLoading ? (
+      {filteredTransactions.length === 0 && !isLoading ? (
         <View style={styles.emptyState}>
-          <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>Aucune transaction</Text>
-          <Text style={[typography.caption, { color: colors.inkFaint, marginTop: spacing.xs }]}>
-            Aucune transaction pour le moment.
+          <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>
+            Aucune transaction ne correspond à ces filtres
           </Text>
+          <Button
+            variant="text"
+            label="Réinitialiser les filtres"
+            onPress={resetAllFilters}
+            style={{ marginTop: spacing.md }}
+          />
         </View>
       ) : (
         <SectionList
@@ -316,12 +394,30 @@ export function TransactionsList() {
           contentContainerStyle={styles.listContent}
           stickySectionHeadersEnabled={true}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={handleRefresh}
+              tintColor={colors.forest}
+              colors={[colors.forest]}
+            />
+          }
         />
       )}
 
+      <FilterPopover
+        visible={showFilterModal}
+        onClose={closeFilterMenu}
+        draftFilters={draftFilters}
+        onDraftChange={setDraftFilters}
+        onApply={applyFilters}
+        onReset={resetDraftFilters}
+      />
+
       <FloatingActionButton
-        onPress={() => navigation.navigate('NewTransaction' as never)}
+        onPress={handleManualEntry}
         icon={<Plus size={24} color={colors.surface} />}
+        style={{ position: 'absolute', bottom: 24, right: 24 }}
       />
     </View>
   );
@@ -351,6 +447,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  filterBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  pressableIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -360,6 +478,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 8,
     height: 48,
+  },
+  summaryContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   segmentedContainer: {
     flexDirection: 'row',

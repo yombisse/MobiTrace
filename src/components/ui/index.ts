@@ -10,3 +10,5 @@ export * from './SegmentedToggle';
 export * from './SearchHeader';
 export * from './Image';
 export * from './FloatingActionButton';
+export * from './CancelTransactionModal';
+export * from './EditReseauModal';

@@ -28,10 +28,11 @@ class ClientService {
    * Lookup a client by phone number
    */
   async lookupClient(telephone: string): Promise<ClientLookupResponse> {
+    console.log('🔍 Lookup client with telephone:', telephone);
     const response = await apiClient.get<ApiResponse<ClientLookupResponse>>('/clients/lookup', {
       params: { telephone },
     });
-
+    console.log('✅ Lookup response:', response.data);
     return response.data.data;
   }
 
