@@ -10,7 +10,7 @@ import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import { Banner } from '../../components/ui/Banner';
 import { PaymentServiceSelector, AmountInput, CNIBPhotoPicker } from '../../components/feature';
-import { useReseaux } from '../../hooks/useReseaux';
+import { useMesReseaux } from '../../hooks/useReseaux';
 import { useClientLookup } from '../../hooks/useClientLookup';
 import { useCreateTransaction } from '../../hooks/useCreateTransaction';
 import { useUpdateTransaction } from '../../hooks/useUpdateTransaction';
@@ -66,7 +66,7 @@ export function NewTransactionScreen() {
   const [isScanning, setIsScanning] = useState(false);
   const [scanSuccess, setScanSuccess] = useState(false);
 
-  const { data: reseaux, isLoading: reseauxLoading, refetch: refetchReseaux } = useReseaux();
+  const { data: reseaux, isLoading: reseauxLoading, refetch: refetchReseaux } = useMesReseaux();
   const { mutate: createMutate, isPending: createPending } = useCreateTransaction();
   const { mutate: updateMutate, isPending: updatePending } = useUpdateTransaction();
   const { mutate: cancelMutate, isPending: cancelPending } = useCancelTransaction();
@@ -413,7 +413,6 @@ export function NewTransactionScreen() {
                       selectedId={field.value}
                       onSelect={field.onChange}
                       loading={reseauxLoading}
-                      onReseauCreated={() => refetchReseaux()}
                     />
                     {errors.reseauId && (
                       <View style={[NewTransactionScreenStyles.errorRow, { marginTop: spacing.sm }]}>

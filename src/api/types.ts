@@ -212,6 +212,7 @@ export interface Reseau {
   nom: string;
   code: string;
   logo: string | null;
+  actif: boolean;
   deleted_at: string | null;
 }
 
@@ -224,6 +225,11 @@ export interface CreateReseauRequest {
 export interface UpdateReseauRequest {
   nom?: string;
   logo?: string | null;
+  actif?: boolean;
+}
+
+export interface UpdateReseauActifRequest {
+  actif: boolean;
 }
 
 // Dashboard Types

@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { TransactionListItem } from '../../components/feature/TransactionListItem';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Plus, History, Clock, Eye, EyeOff, Calendar, TrendingUp, TrendingDown, BarChart3, ChevronRight, AlertCircle, Camera } from 'lucide-react-native';
+import { Plus, History, Clock, Eye, EyeOff, Calendar, TrendingUp, TrendingDown, BarChart3, ChevronRight } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -157,17 +157,6 @@ export function HomeScreen() {
           </Text>
         </Pressable>
       </View>
-      <Pressable
-        style={[styles.actionButtonScan, { backgroundColor: colors.forest }]}
-        onPress={() => (navigation as any).navigate('Transactions', { screen: 'CNIBScannerTest' })}
-      >
-        <View style={styles.actionButtonIcon}>
-          <Camera size={24} color={colors.surface} />
-        </View>
-        <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginTop: 8 }]}>
-          Scanner CNIB
-        </Text>
-      </Pressable>
     </View>
   );
 
@@ -279,28 +268,6 @@ export function HomeScreen() {
     );
   };
 
-  const renderAgentTip = () => (
-    <View style={[styles.agentTipCard, { backgroundColor: colors.ink, paddingHorizontal: 24, marginTop: 24 }]}>
-      <View style={styles.tipBadge}>
-        <AlertCircle size={12} color={colors.amber} />
-        <Text style={[typography.micro, { color: colors.amber, fontWeight: '600', marginLeft: 4 }]}>
-          ASTUCE AGENT
-        </Text>
-      </View>
-      <Text style={[typography.h2, { color: colors.surface, fontWeight: '700', marginTop: 12 }]}>
-        Sécurisez votre compte
-      </Text>
-      <Text style={[typography.body, { color: 'rgba(255, 255, 255, 0.7)', marginTop: 8 }]}>
-        Ne partagez jamais votre code secret PIN avec qui que ce soit, même le service client.
-      </Text>
-      <Pressable style={styles.tipButton}>
-        <Text style={[typography.caption, { color: colors.surface, fontWeight: '600' }]}>
-          En savoir plus →
-        </Text>
-      </Pressable>
-    </View>
-  );
-
   if (isLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
@@ -327,7 +294,6 @@ export function HomeScreen() {
         {renderActionButtons()}
         {renderDailySummary()}
         {renderRecentTransactions()}
-        {renderAgentTip()}
         <View style={{ height: 100 }} />
       </ScrollView>
     </View>
@@ -441,17 +407,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 4,
   },
-  actionButtonScan: {
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
-  },
   actionButtonIcon: {
     width: 48,
     height: 48,
@@ -515,29 +470,6 @@ const styles = StyleSheet.create({
     borderRadius: 32,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  agentTipCard: {
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 24,
-  },
-  tipBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(198, 138, 26, 0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  tipButton: {
-    alignSelf: 'flex-start',
-    marginTop: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
 });
 

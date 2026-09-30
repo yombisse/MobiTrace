@@ -12,3 +12,5 @@ export * from './Image';
 export * from './FloatingActionButton';
 export * from './CancelTransactionModal';
 export * from './EditReseauModal';
+export * from './AddReseauModal';
+export * from './Switch';

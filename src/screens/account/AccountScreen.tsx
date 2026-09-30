@@ -7,7 +7,7 @@ import { Button, Avatar } from '../../components/ui';
 import { ProfilePhotoPicker } from '../../components/feature';
 import AuthService from '../../services/AuthService';
 import { User as UserType } from '../../api/types';
-import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X } from 'lucide-react-native';
+import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X, Network } from 'lucide-react-native';
 
 export function AccountScreen() {
   const navigation = useNavigation();
@@ -359,6 +359,16 @@ export function AccountScreen() {
               </View>
               <Text style={[typography.body, { color: colors.ink, flex: 1 }]}>
                 Notifications
+              </Text>
+              <ChevronRight size={20} color={colors.inkFaint} />
+            </Pressable>
+            <View style={[styles.menuDivider, { backgroundColor: colors.line }]} />
+            <Pressable style={styles.menuItem} onPress={() => navigation.navigate('MesReseaux' as never)}>
+              <View style={[styles.menuIcon, { backgroundColor: colors.mint }]}>
+                <Network size={18} color={colors.forestDeep} />
+              </View>
+              <Text style={[typography.body, { color: colors.ink, flex: 1 }]}>
+                Mes réseaux
               </Text>
               <ChevronRight size={20} color={colors.inkFaint} />
             </Pressable>

@@ -4,6 +4,7 @@ import {
   Reseau,
   CreateReseauRequest,
   UpdateReseauRequest,
+  UpdateReseauActifRequest,
 } from '../api/types';
 
 class NetworkService {
@@ -15,6 +16,22 @@ class NetworkService {
       params: { avec_supprimes: avecSupprimes },
     });
     return response.data;
+  }
+
+  /**
+   * Get user's networks with active status
+   */
+  async getMesReseaux(): Promise<Reseau[]> {
+    const response = await apiClient.get<ApiResponse<Reseau[]>>('/mes-reseaux');
+    return response.data.data;
+  }
+
+  /**
+   * Update network active status
+   */
+  async updateReseauActif(reseauId: string, actif: boolean): Promise<Reseau> {
+    const response = await apiClient.patch<ApiResponse<Reseau>>(`/mes-reseaux/${reseauId}`, { actif });
+    return response.data.data;
   }
 
   /**
