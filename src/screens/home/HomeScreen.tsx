@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, RefreshControl } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, RefreshControl, Dimensions, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
-import { TransactionListItem } from '../../components/feature/TransactionListItem';
+import { OuvrirCaisseBottomSheet, CloturerCaisseBottomSheet } from '../../components/modals';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
+import { useCaisseDashboard } from '../../hooks/useCaisseDashboard';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Plus, History, Clock, Eye, EyeOff, Calendar, TrendingUp, TrendingDown, BarChart3, ChevronRight } from 'lucide-react-native';
+import { Plus, ArrowUp, ArrowDown, Eye, EyeOff, Calendar, ChevronRight, CheckCircle, Circle, BarChart3 } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -16,11 +17,17 @@ export function HomeScreen() {
   const navigation = useNavigation();
   const { colors, spacing, radius, typography } = useTheme();
   const agent = useSessionStore((state) => state.agent);
-  const { data: dashboardData, isLoading, refetch } = useDashboardSummary();
+  const { data: dashboardData, isLoading, refetch: refetchDashboard } = useDashboardSummary();
+  const { data: caisseData, sessionsEnAttente, isLoading: caisseLoading, refetch: refetchCaisse } = useCaisseDashboard();
   const scrollViewRef = useRef<any>(null);
   const [showBalances, setShowBalances] = useState(true);
-
-  console.log('🏠 HomeScreen rendered, dashboardData:', dashboardData, 'isLoading:', isLoading);
+  const [selectedReseau, setSelectedReseau] = useState<any>(null);
+  const [showOuvrirCaisse, setShowOuvrirCaisse] = useState(false);
+  const [showCloturerCaisse, setShowCloturerCaisse] = useState(false);
+  const [soldeTheorique, setSoldeTheorique] = useState({ solde_float: 0, solde_cash: 0 });
+  
+  const screenWidth = Dimensions.get('window').width;
+  const networkCardWidth = screenWidth * 0.78; // 78% de l'écran
 
   const formatAmount = (amount: number | string | null | undefined) => {
     if (amount === null || amount === undefined) return '0';
@@ -29,21 +36,54 @@ export function HomeScreen() {
     return Math.abs(numAmount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
-  const recentTransactions = dashboardData?.dernieres_transactions?.slice(0, 5) || [];
+  const recentTransactions = dashboardData?.dernieres_transactions?.slice(0, 3) || [];
   const hasTransactions = recentTransactions.length > 0;
-  const networkBalances = dashboardData?.derniers_soldes || [];
-
-  const getNetworkBalance = (networkCode: string) => {
-    const networkData = networkBalances.find((item: any) => item.reseau?.code === networkCode);
-    return networkData?.solde ? formatAmount(networkData.solde) : '—';
-  };
 
   const handleRefresh = () => {
-    refetch();
+    refetchDashboard();
+    refetchCaisse();
+  };
+
+  const handleReseauPress = (reseau: any) => {
+    setSelectedReseau(reseau);
+    
+    if (!reseau.session || reseau.session.statut === 'inexistante' || reseau.session.statut === 'cloturee') {
+      setShowOuvrirCaisse(true);
+    } else if (reseau.session.statut === 'ouverte') {
+      setSoldeTheorique({
+        solde_float: reseau.solde_float,
+        solde_cash: reseau.solde_cash,
+      });
+      setShowCloturerCaisse(true);
+    }
+  };
+
+  const handleCaisseOuverte = () => {
+    setShowOuvrirCaisse(false);
+    refetchCaisse();
+  };
+
+  const handleCaisseCloturee = () => {
+    setShowCloturerCaisse(false);
+    setSelectedReseau(null);
+    refetchCaisse();
+  };
+
+  const getNetworkColor = (code: string) => {
+    switch (code) {
+      case 'MV': return '#0072BC'; // Moov bleu
+      case 'OM': return '#FF7900'; // Orange
+      case 'TM': return '#1E3A8A'; // Telecel
+      default: return '#0F6B4F';
+    }
+  };
+
+  const getNetworkInitials = (nom: string) => {
+    return nom.split(' ').map(word => word[0]).join('').substring(0, 2).toUpperCase();
   };
 
   const renderHeader = () => (
-    <View style={[styles.headerContainer, { backgroundColor: colors.forest }]}>
+    <View style={[styles.headerContainer, { backgroundColor: '#0F6B4F' }]}>
       <View style={[styles.headerContent, { paddingHorizontal: 24 }]}>
         <View style={styles.headerTop}>
           <View style={styles.welcomeSection}>
@@ -54,79 +94,104 @@ export function HomeScreen() {
               {agent?.nom || 'Agent'}
             </Text>
           </View>
-          <View style={[styles.iconButton, { backgroundColor: 'rgba(255, 255, 255, 0.15)' }]}>
-            <Clock size={20} color="#FFFFFF" />
-          </View>
-        </View>
-
-        <View style={styles.balanceHeader}>
-          <View style={styles.balanceTitle}>
-            <TrendingUp size={16} color="rgba(255, 255, 255, 0.8)" />
-            <Text style={[typography.body, { color: 'rgba(255, 255, 255, 0.9)', fontWeight: '600', marginLeft: 8 }]}>
-              Derniers soldes
-            </Text>
-          </View>
-          <Pressable onPress={() => setShowBalances(!showBalances)} style={styles.eyeButton}>
-            {showBalances ? <EyeOff size={18} color="rgba(255, 255, 255, 0.8)" /> : <Eye size={18} color="rgba(255, 255, 255, 0.8)" />}
+          <Pressable 
+            onPress={() => setShowBalances(!showBalances)} 
+            style={[styles.iconButton, { backgroundColor: 'rgba(255, 255, 255, 0.15)' }]}
+          >
+            {showBalances ? <EyeOff size={20} color="#FFFFFF" /> : <Eye size={20} color="#FFFFFF" />}
           </Pressable>
         </View>
 
-        <View style={styles.networkGrid}>
-          <View style={[styles.networkCard, { backgroundColor: 'rgba(255, 255, 255, 0.12)' }]}>
-            <Text style={[typography.micro, { color: 'rgba(255, 255, 255, 0.7)', fontWeight: '600', textTransform: 'uppercase' }]}>
-              Orange Money
-            </Text>
-            <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 4 }]}>
-              {showBalances ? `${getNetworkBalance('OM')} FCFA` : '••• FCFA'}
-            </Text>
-          </View>
-          <View style={[styles.networkCard, { backgroundColor: 'rgba(255, 255, 255, 0.12)' }]}>
-            <Text style={[typography.micro, { color: 'rgba(255, 255, 255, 0.7)', fontWeight: '600', textTransform: 'uppercase' }]}>
-              Moov Money
-            </Text>
-            <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 4 }]}>
-              {showBalances ? `${getNetworkBalance('MV')} FCFA` : '••• FCFA'}
-            </Text>
-          </View>
-          <View style={[styles.networkCard, { backgroundColor: 'rgba(255, 255, 255, 0.12)' }]}>
-            <Text style={[typography.micro, { color: 'rgba(255, 255, 255, 0.7)', fontWeight: '600', textTransform: 'uppercase' }]}>
-              Telecel Money
-            </Text>
-            <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 4 }]}>
-              {showBalances ? `${getNetworkBalance('TM')} FCFA` : '••• FCFA'}
-            </Text>
-          </View>
-          <View style={[styles.networkCard, { backgroundColor: 'rgba(255, 255, 255, 0.12)' }]}>
-            <Text style={[typography.micro, { color: 'rgba(255, 255, 255, 0.7)', fontWeight: '600', textTransform: 'uppercase' }]}>
-              Sank Money
-            </Text>
-            <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 4 }]}>
-              {showBalances ? `${getNetworkBalance('SM')} FCFA` : '••• FCFA'}
-            </Text>
-          </View>
-        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.networkScroll}
+        >
+          {caisseData && caisseData.length > 0 ? (
+            caisseData.map((item) => {
+              const sessionStatus = item.session?.statut;
+              const isClosed = sessionStatus !== 'ouverte';
+              
+              return (
+                <Pressable
+                  key={item.reseau.id}
+                  style={[
+                    styles.networkCard,
+                    { 
+                      width: networkCardWidth,
+                      opacity: isClosed ? 0.6 : 1,
+                    }
+                  ]}
+                  onPress={() => handleReseauPress(item)}
+                >
+                  <View style={styles.networkCardHeader}>
+                    <View style={styles.networkInfoRow}>
+                      {item.reseau.logo ? (
+                        <Image 
+                          source={{ uri: item.reseau.logo }} 
+                          style={styles.networkLogo}
+                          resizeMode="contain"
+                        />
+                      ) : (
+                        <View style={[styles.networkBadge, { backgroundColor: getNetworkColor(item.reseau.code) }]}>
+                          <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', fontSize: 14 }]}>
+                            {getNetworkInitials(item.reseau.nom)}
+                          </Text>
+                        </View>
+                      )}
+                      <Text style={[typography.body, { color: '#FFFFFF', fontWeight: '600', marginLeft: 8 }]}>
+                        {item.reseau.nom}
+                      </Text>
+                    </View>
+                    <View style={[
+                      styles.statusBadge,
+                      sessionStatus === 'ouverte' ? { backgroundColor: '#10B981' } : { backgroundColor: '#EF4444' }
+                    ]}>
+                      <View style={[
+                        styles.statusDot,
+                        { backgroundColor: '#FFFFFF' }
+                      ]} />
+                      <Text style={[
+                        typography.caption,
+                        { 
+                          fontWeight: '600', 
+                          marginLeft: 4,
+                          color: '#FFFFFF'
+                        }
+                      ]}>
+                        {sessionStatus === 'ouverte' ? 'Ouverte' : 'Fermée'}
+                      </Text>
+                    </View>
+                  </View>
+                  
+                  <View style={styles.balanceRow}>
+                    <View style={styles.balanceColumn}>
+                      <Text style={[typography.caption, { color: 'rgba(255, 255, 255, 0.7)' }]}>Float</Text>
+                      <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', fontSize: 17 }]}>
+                        {showBalances ? `${formatAmount(item.solde_float)} FCFA` : '•••••'}
+                      </Text>
+                    </View>
+                    <View style={styles.balanceDivider} />
+                    <View style={styles.balanceColumn}>
+                      <Text style={[typography.caption, { color: 'rgba(255, 255, 255, 0.7)' }]}>Cash</Text>
+                      <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', fontSize: 17 }]}>
+                        {showBalances ? `${formatAmount(item.solde_cash)} FCFA` : '•••••'}
+                      </Text>
+                    </View>
+                  </View>
 
-        <View style={styles.volumeSection}>
-          <View style={styles.volumeItem}>
-            <Text style={[typography.caption, { color: 'rgba(255, 255, 255, 0.7)' }]}>
-              Volume Jour
-            </Text>
-            <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 2 }]}>
-              {formatAmount(dashboardData?.total_depots && dashboardData?.total_retraits 
-                ? String(parseFloat(String(dashboardData.total_depots)) + parseFloat(String(dashboardData.total_retraits))) 
-                : '0')} FCFA
-            </Text>
-          </View>
-          <View style={[styles.volumeSeparator, { backgroundColor: 'rgba(255, 255, 255, 0.2)' }]} />
-          <View style={styles.volumeItem}>
-            <Text style={[typography.caption, { color: 'rgba(255, 255, 255, 0.7)' }]}>
-              Opérations
-            </Text>
-            <Text style={[typography.h2, { color: '#FFFFFF', fontWeight: '700', marginTop: 2 }]}>
-              {dashboardData?.nombre_transactions || 0}
-            </Text>
-          </View>
-        </View>
+                  {isClosed && (
+                    <Pressable onPress={() => handleReseauPress(item)}>
+                      <Text style={[typography.caption, { color: 'rgba(255, 255, 255, 0.9)', fontWeight: '600', marginTop: 8 }]}>
+                        Ouvrir la caisse
+                      </Text>
+                    </Pressable>
+                  )}
+                </Pressable>
+              );
+            })
+          ) : null}
+        </ScrollView>
       </View>
     </View>
   );
@@ -139,78 +204,66 @@ export function HomeScreen() {
           onPress={() => (navigation as any).navigate('Transactions', { screen: 'NewTransaction' })}
         >
           <View style={styles.actionButtonIcon}>
-            <Plus size={24} color={colors.surface} />
+            <Plus size={20} color={colors.surface} />
           </View>
-          <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginTop: 8 }]}>
-            Nouvelle Transaction
+          <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginTop: 6 }]}>
+            Nouvelle transaction
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.actionButtonSecondary, { backgroundColor: colors.surface, borderColor: colors.line }]}
+          style={[styles.actionButtonSecondary, { backgroundColor: colors.surface }]}
           onPress={() => (navigation as any).navigate('Transactions', { screen: 'TransactionsList' })}
         >
           <View style={styles.actionButtonIcon}>
-            <BarChart3 size={24} color={colors.ink} />
+            <BarChart3 size={20} color={colors.ink} />
           </View>
-          <Text style={[typography.body, { color: colors.ink, fontWeight: '600', marginTop: 8 }]}>
-            Historique Journalier
+          <Text style={[typography.body, { color: colors.ink, fontWeight: '600', marginTop: 6 }]}>
+            Historique
           </Text>
         </Pressable>
       </View>
     </View>
   );
 
-  const renderDailySummary = () => (
-    <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
-      <View style={styles.sectionHeader}>
-        <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>
-          Résumé du jour
-        </Text>
-        <View style={styles.dateBadge}>
-          <Calendar size={14} color={colors.inkSoft} />
-          <Text style={[typography.caption, { color: colors.inkSoft, marginLeft: 4 }]}>
+  const renderDailySummary = () => {
+    const totalDepots = parseFloat(String(dashboardData?.total_depots || 0));
+    const totalRetraits = parseFloat(String(dashboardData?.total_retraits || 0));
+    const nbTransactions = dashboardData?.nombre_transactions || 0;
+
+    return (
+      <View style={{ paddingHorizontal: 24, marginTop: 24 }}>
+        <View style={styles.sectionHeader}>
+          <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>
+            Résumé du jour
+          </Text>
+          <Text style={[typography.caption, { color: colors.inkSoft }]}>
             {dayjs().format('D MMMM')}
           </Text>
         </View>
-      </View>
 
-      <View style={styles.summaryCards}>
-        <View style={[styles.summaryCardItem, { backgroundColor: colors.surface }]}>
-          <View style={[styles.summaryIcon, { backgroundColor: colors.mint }]}>
-            <TrendingUp size={18} color={colors.forestDeep} />
+        <View style={styles.summaryCards}>
+          <View style={[styles.summaryCardItem, { backgroundColor: colors.surface }]}>
+            <Text style={[typography.caption, { color: colors.inkSoft }]}>Dépôts</Text>
+            <Text style={[typography.h2, { color: '#10B981', fontWeight: '700', marginTop: 4 }]}>
+              {totalDepots > 0 ? `+${formatAmount(totalDepots)} FCFA` : '0 FCFA'}
+            </Text>
           </View>
-          <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 8 }]}>
-            Dépôts totaux
-          </Text>
-          <Text style={[typography.h2, { color: colors.forestDeep, fontWeight: '700', marginTop: 2 }]}>
-            +{formatAmount(dashboardData?.total_depots)} FCFA
-          </Text>
-        </View>
-        <View style={[styles.summaryCardItem, { backgroundColor: colors.surface }]}>
-          <View style={[styles.summaryIcon, { backgroundColor: colors.brickSoft }]}>
-            <TrendingDown size={18} color={colors.brick} />
+          <View style={[styles.summaryCardItem, { backgroundColor: colors.surface }]}>
+            <Text style={[typography.caption, { color: colors.inkSoft }]}>Retraits</Text>
+            <Text style={[typography.h2, { color: '#EF4444', fontWeight: '700', marginTop: 4 }]}>
+              {totalRetraits > 0 ? `-${formatAmount(totalRetraits)} FCFA` : '0 FCFA'}
+            </Text>
           </View>
-          <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 8 }]}>
-            Retraits totaux
-          </Text>
-          <Text style={[typography.h2, { color: colors.brick, fontWeight: '700', marginTop: 2 }]}>
-            -{formatAmount(dashboardData?.total_retraits)} FCFA
-          </Text>
-        </View>
-        <View style={[styles.summaryCardItem, { backgroundColor: colors.surface }]}>
-          <View style={[styles.summaryIcon, { backgroundColor: colors.mint }]}>
-            <BarChart3 size={18} color={colors.forestDeep} />
+          <View style={[styles.summaryCardItem, { backgroundColor: colors.surface }]}>
+            <Text style={[typography.caption, { color: colors.inkSoft }]}>Opérations</Text>
+            <Text style={[typography.h2, { color: colors.ink, fontWeight: '700', marginTop: 4 }]}>
+              {nbTransactions}
+            </Text>
           </View>
-          <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 8 }]}>
-            Trans...
-          </Text>
-          <Text style={[typography.h2, { color: colors.forestDeep, fontWeight: '700', marginTop: 2 }]}>
-            {dashboardData?.nombre_transactions || 0} op
-          </Text>
         </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   const renderRecentTransactions = () => {
     if (!hasTransactions) {
@@ -228,7 +281,7 @@ export function HomeScreen() {
           <View style={{ marginTop: 24 }}>
             <Button
               variant="primary"
-              label="Nouvelle Transaction"
+              label="Nouvelle transaction"
               onPress={() => (navigation as any).navigate('Transactions', { screen: 'NewTransaction' })}
               iconLeft={<Plus size={20} color={colors.surface} />}
             />
@@ -246,29 +299,70 @@ export function HomeScreen() {
           <Pressable onPress={() => (navigation as any).navigate('Transactions', { screen: 'TransactionsList' })}>
             <View style={styles.seeAllButton}>
               <Text style={[typography.caption, { color: colors.forest, fontWeight: '600' }]}>
-                Voir tout
+                Voir tout ›
               </Text>
-              <ChevronRight size={16} color={colors.forest} />
             </View>
           </Pressable>
         </View>
 
-        <View style={styles.transactionsList}>
-          {recentTransactions.map((transaction) => (
-            <View key={transaction.id} style={styles.transactionItem}>
-              <TransactionListItem
-                transaction={transaction}
-                showBalance={true}
-                onPress={() => (navigation as any).navigate('Transactions', { screen: 'TransactionDetail', params: { transactionId: transaction.id, transaction } })}
-              />
-            </View>
-          ))}
+        <View style={styles.transactionsCard}>
+          {recentTransactions.map((transaction, index) => {
+            const isDepot = transaction.type_operation === 'depot';
+            const clientName = transaction.client?.nom || transaction.client?.prenoms 
+              ? `${transaction.client?.nom || ''} ${transaction.client?.prenoms || ''}`.trim()
+              : 'Client inconnu';
+            const time = dayjs(transaction.created_at).format('HH:mm');
+            const networkName = transaction.reseau?.nom || 'Réseau';
+            
+            return (
+              <View key={transaction.id}>
+                <View style={styles.transactionRow}>
+                  <View style={[
+                    styles.transactionIcon,
+                    { backgroundColor: isDepot ? '#D1FAE5' : '#FEE2E2' }
+                  ]}>
+                    {isDepot ? (
+                      <ArrowUp size={16} color="#10B981" />
+                    ) : (
+                      <ArrowDown size={16} color="#EF4444" />
+                    )}
+                  </View>
+                  <View style={styles.transactionInfo}>
+                    <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                      {clientName}
+                    </Text>
+                    <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 2 }]}>
+                      {isDepot ? 'Dépôt' : 'Retrait'} · {time} · {networkName}
+                    </Text>
+                  </View>
+                  <View style={styles.transactionAmount}>
+                    <Text style={[
+                      typography.h2,
+                      { 
+                        color: isDepot ? '#10B981' : '#EF4444',
+                        fontWeight: '700'
+                      }
+                    ]}>
+                      {isDepot ? '+' : '-'}{formatAmount(transaction.montant)} FCFA
+                    </Text>
+                    <View style={styles.validatedBadge}>
+                      <CheckCircle size={12} color="#10B981" />
+                      <Text style={[typography.micro, { color: '#10B981', fontWeight: '600', marginLeft: 2 }]}>
+                        Validée
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+                {index < recentTransactions.length - 1 && <View style={styles.transactionDivider} />}
+              </View>
+            );
+          })}
         </View>
       </View>
     );
   };
 
-  if (isLoading) {
+  if (isLoading || caisseLoading) {
     return (
       <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
         <ActivityIndicator size="large" color={colors.forest} />
@@ -296,6 +390,25 @@ export function HomeScreen() {
         {renderRecentTransactions()}
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {selectedReseau && (
+        <OuvrirCaisseBottomSheet
+          reseau={selectedReseau.reseau}
+          visible={showOuvrirCaisse}
+          onClose={() => setShowOuvrirCaisse(false)}
+          onOuverte={handleCaisseOuverte}
+        />
+      )}
+
+      {selectedReseau && selectedReseau.session && (
+        <CloturerCaisseBottomSheet
+          session={selectedReseau.session}
+          soldeTheorique={soldeTheorique}
+          visible={showCloturerCaisse}
+          onClose={() => setShowCloturerCaisse(false)}
+          onCloturee={handleCaisseCloturee}
+        />
+      )}
     </View>
   );
 }
@@ -325,7 +438,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
   },
   welcomeSection: {
     flex: 1,
@@ -337,47 +449,63 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  balanceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  balanceTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  eyeButton: {
-    padding: 4,
-  },
-  networkGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  networkScroll: {
     gap: 12,
-    marginBottom: 20,
+    paddingRight: 24,
+    marginTop: 20,
   },
   networkCard: {
-    width: '48%',
-    borderRadius: 12,
-    padding: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: 16,
+    padding: 16,
+    marginRight: 12,
   },
-  volumeSection: {
+  networkCardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  networkInfoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.15)',
   },
-  volumeItem: {
+  networkLogo: {
+    width: 32,
+    height: 32,
+  },
+  networkBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  balanceRow: {
+    flexDirection: 'row',
+    marginTop: 12,
+  },
+  balanceColumn: {
     flex: 1,
   },
-  volumeSeparator: {
+  balanceDivider: {
     width: 1,
-    height: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    marginHorizontal: 12,
   },
   actionButtonsContainer: {
-    marginTop: -20,
+    marginTop: 20,
     marginBottom: 24,
   },
   actionButtonsRow: {
@@ -387,8 +515,8 @@ const styles = StyleSheet.create({
   actionButtonPrimary: {
     flex: 1,
     borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
+    padding: 12,
+    alignItems: 'flex-start',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -398,9 +526,8 @@ const styles = StyleSheet.create({
   actionButtonSecondary: {
     flex: 1,
     borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    borderWidth: 1,
+    padding: 12,
+    alignItems: 'flex-start',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -408,9 +535,9 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   actionButtonIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -421,44 +548,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
-  dateBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F6F7F4',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
   summaryCards: {
     flexDirection: 'row',
     gap: 8,
   },
   summaryCardItem: {
     flex: 1,
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
-  },
-  summaryIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
+    borderRadius: 16,
+    padding: 16,
     alignItems: 'center',
   },
   seeAllButton: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  transactionsList: {
-    gap: 8,
-  },
-  transactionItem: {
+  transactionsCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E7EBE6',
+    padding: 16,
+  },
+  transactionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  transactionIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  transactionInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  transactionAmount: {
+    alignItems: 'flex-end',
+  },
+  validatedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  transactionDivider: {
+    height: 1,
+    backgroundColor: '#E5E7EB',
+    marginVertical: 8,
   },
   emptyState: {
     alignItems: 'center',

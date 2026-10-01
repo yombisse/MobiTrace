@@ -6,12 +6,14 @@ interface SegmentedToggleProps {
   options: string[];
   selectedIndex: number;
   onChange: (index: number) => void;
+  selectedColors?: string[]; // Couleurs personnalisées pour chaque option sélectionnée
 }
 
 export function SegmentedToggle({
   options,
   selectedIndex,
   onChange,
+  selectedColors,
 }: SegmentedToggleProps) {
   const { colors, spacing, radius, typography } = useTheme();
 
@@ -29,7 +31,9 @@ export function SegmentedToggle({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: index === selectedIndex ? colors.surface : 'transparent',
+    backgroundColor: index === selectedIndex 
+      ? (selectedColors?.[index] || colors.surface)
+      : 'transparent',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: index === selectedIndex ? 0.1 : 0,
@@ -39,10 +43,13 @@ export function SegmentedToggle({
 
   const textStyle = (index: number) => {
     const fontWeight: '600' | '400' = index === selectedIndex ? '600' : '400';
+    const selectedColor = selectedColors?.[index];
     return {
       ...typography.body,
       fontWeight,
-      color: index === selectedIndex ? colors.textPrimary : colors.textSecondary,
+      color: index === selectedIndex 
+        ? (selectedColor ? '#FFFFFF' : colors.textPrimary)
+        : colors.textSecondary,
     };
   };
 

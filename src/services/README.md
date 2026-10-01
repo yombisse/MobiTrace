@@ -17,6 +17,7 @@ src/
     ├── TransactionService.ts # Gestion des transactions
     ├── NetworkService.ts  # Gestion des réseaux
     ├── DashboardService.ts # Gestion du tableau de bord
+    ├── CaisseService.ts   # Gestion des caisses et sessions
     ├── HealthService.ts   # Health checks
     ├── index.ts           # Export de tous les services
     └── README.md          # Ce fichier
@@ -225,6 +226,43 @@ console.log(dashboard.total_depots);
 console.log(dashboard.total_retraits);
 ```
 
+### CaisseService
+
+Gestion des caisses et sessions.
+
+```typescript
+import { CaisseService } from '../services';
+
+// Récupérer les soldes de caisse pour tous les réseaux
+const soldes = await CaisseService.getSoldes();
+console.log(soldes);
+
+// Récupérer les sessions de caisse du jour
+const sessions = await CaisseService.getSessionsAujourdhui();
+console.log(sessions);
+
+// Ouvrir une session de caisse
+await CaisseService.ouvrirSession({
+  reseau_id: 'reseau-uuid',
+  solde_float_ouverture: 100000,
+  solde_cash_ouverture: 50000,
+});
+
+// Clôturer une session de caisse
+await CaisseService.cloturerSession({
+  session_id: 'session-uuid',
+  solde_float_compte: 95000,
+  solde_cash_compte: 48000,
+  justification: 'Écart de caisse justifié',
+});
+
+// Vérifier si une session est ouverte pour un réseau
+const isOpen = await CaisseService.verifierSessionOuverte('reseau-uuid');
+
+// Récupérer la session d'un réseau spécifique
+const session = await CaisseService.getSessionDuReseau('reseau-uuid');
+```
+
 ### HealthService
 
 Health checks de l'API.
@@ -276,6 +314,12 @@ const authHealth = await HealthService.authenticatedHealthCheck();
 
 ### Types de dashboard
 - `DashboardSummary` - Résumé du tableau de bord
+
+### Types de caisse
+- `CaisseSolde` - Solde de caisse pour un réseau
+- `CaisseSession` - Session de caisse
+- `OuvrirSessionRequest` - Requête d'ouverture de session
+- `CloturerSessionRequest` - Requête de clôture de session
 
 ### Types de health check
 - `HealthCheckResponse` - Réponse de health check

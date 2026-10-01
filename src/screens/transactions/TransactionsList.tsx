@@ -7,6 +7,7 @@ import { Bell, Filter, Search, ArrowUp, ArrowDown, Plus, FileDown, RefreshCw, Ro
 import { useTransactionsList } from '../../hooks/useTransactionsList';
 import { FloatingActionButton } from '../../components/ui/FloatingActionButton';
 import { FilterPopover } from '../../components/feature';
+import { TransactionDetailModal, ExportModal } from '../../components/modals';
 import { useTransactionFilters } from '../../hooks/useTransactionFilters';
 import { useReseaux } from '../../hooks/useReseaux';
 import dayjs from 'dayjs';
@@ -26,6 +27,8 @@ export function TransactionsList() {
   const navigation = useNavigation();
   const { colors, spacing, typography } = useTheme();
   const [telephone, setTelephone] = useState('');
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
+  const [showExportModal, setShowExportModal] = useState(false);
   
   const {
     appliedFilters,
@@ -220,7 +223,7 @@ export function TransactionsList() {
     return (
       <Pressable
         onPress={() => {
-          (navigation as any).navigate('TransactionDetail', { transactionId: item.id, transaction: item });
+          setSelectedTransaction(item);
         }}
       >
         <View
@@ -314,8 +317,7 @@ export function TransactionsList() {
             )}
             <Pressable
               onPress={() => {
-                console.log('Export button pressed, navigating to ExportScreen');
-                navigation.navigate('Export' as never);
+                setShowExportModal(true);
               }}
               style={[styles.iconButton, { borderColor: colors.line }]}
             >
@@ -418,6 +420,26 @@ export function TransactionsList() {
         onPress={handleManualEntry}
         icon={<Plus size={24} color={colors.surface} />}
         style={{ position: 'absolute', bottom: 24, right: 24 }}
+      />
+
+      {selectedTransaction && (
+        <TransactionDetailModal
+          visible={!!selectedTransaction}
+          transaction={selectedTransaction}
+          onClose={() => setSelectedTransaction(null)}
+          onModify={() => {
+            setSelectedTransaction(null);
+            (navigation.navigate as any)('NewTransaction', {
+              mode: 'edit',
+              transaction: selectedTransaction,
+            });
+          }}
+        />
+      )}
+
+      <ExportModal
+        visible={showExportModal}
+        onClose={() => setShowExportModal(false)}
       />
     </View>
   );

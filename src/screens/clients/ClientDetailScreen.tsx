@@ -16,6 +16,7 @@ import { useTheme } from '../../theme';
 import { Avatar } from '../../components/ui/Avatar';
 import { EmptyState } from '../../components/feature/EmptyState';
 import { TransactionListItem } from '../../components/feature/TransactionListItem';
+import { EditClientModal } from '../../components/modals';
 import ClientService from '../../services/ClientService';
 import { Client, Transaction } from '../../api/types';
 import { ArrowLeft, Phone, Edit, Plus } from 'lucide-react-native';
@@ -47,6 +48,7 @@ export function ClientDetailScreen() {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
   const [hasNextPage, setHasNextPage] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
 
   const formatAmount = (amount: number | string) => {
     const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
@@ -161,7 +163,7 @@ export function ClientDetailScreen() {
 
   const handleEditPress = () => {
     if (client) {
-      navigation.navigate('EditClient', { client });
+      setShowEditModal(true);
     }
   };
 
@@ -450,6 +452,17 @@ export function ClientDetailScreen() {
           </Pressable>
         </View>
       </ScrollView>
+
+      {client && (
+        <EditClientModal
+          visible={showEditModal}
+          client={client}
+          onClose={() => setShowEditModal(false)}
+          onSuccess={() => {
+            fetchClientDetails(true);
+          }}
+        />
+      )}
     </View>
   );
 }

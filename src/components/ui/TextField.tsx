@@ -16,11 +16,13 @@ interface TextFieldProps {
   label?: string;
   placeholder?: string;
   icon?: React.ReactNode;
-  iconRight?: React.ReactNode;
+  rightIcon?: React.ReactNode;
   secure?: boolean;
   suffix?: string;
+  badge?: string;
   helperText?: string;
   helperVariant?: HelperVariant;
+  error?: string;
   value?: string;
   onChangeText?: (text: string) => void;
   keyboardType?: TextInputProps['keyboardType'];
@@ -28,22 +30,28 @@ interface TextFieldProps {
   showCharCount?: boolean;
   multiline?: boolean;
   numberOfLines?: number;
+  editable?: boolean;
+  textStyle?: any;
   // react-hook-form props
   name?: FieldPath<FieldValues>;
   control?: Control<FieldValues>;
   rules?: RegisterOptions;
   mask?: (string | RegExp)[];
+  // Props natives de TextInput transmises telles quelles
+  [key: string]: any;
 }
 
 export function TextField({
   label,
   placeholder,
   icon,
-  iconRight,
+  rightIcon,
   secure = false,
   suffix,
+  badge,
   helperText,
   helperVariant = 'neutral',
+  error,
   value,
   onChangeText,
   keyboardType,
@@ -51,10 +59,13 @@ export function TextField({
   showCharCount = false,
   multiline = false,
   numberOfLines,
+  editable = true,
+  textStyle,
   name,
   control,
   rules,
   mask,
+  ...textInputProps
 }: TextFieldProps) {
   const { colors, spacing, radius, typography } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
@@ -69,21 +80,42 @@ export function TextField({
     return colorMap[helperVariant];
   };
 
+  const getBorderColor = () => {
+    if (error) return '#B5402C';
+    if (isFocused) return '#0F6B4F';
+    return '#DFE4E1';
+  };
+
+  const getIconColor = () => {
+    if (error) return '#B5402C';
+    if (isFocused) return '#0F6B4F';
+    return '#6B7A72';
+  };
+
   const renderInput = (field: { onChange: (text: string) => void; value: string }) => (
     <View
       style={{
         flexDirection: 'row',
         alignItems: multiline ? 'flex-start' : 'center',
-        borderWidth: 1,
+        borderWidth: 1.5,
         paddingHorizontal: spacing.md,
         paddingVertical: multiline ? spacing.md : 0,
-        height: multiline ? 'auto' : 48,
-        borderColor: isFocused ? colors.forest : colors.line,
-        borderRadius: radius.md,
-        backgroundColor: colors.surface,
+        height: multiline ? 'auto' : 52,
+        borderColor: getBorderColor(),
+        borderRadius: 14,
+        backgroundColor: '#FFFFFF',
+        opacity: editable ? 1 : 0.6,
       }}
     >
-      {icon && !multiline && <View style={{ marginRight: spacing.sm }}>{icon}</View>}
+      {icon && !multiline && (
+        <View style={{ marginRight: spacing.sm }}>
+          {React.cloneElement(icon as React.ReactElement, {
+            size: 20,
+            color: getIconColor(),
+            strokeWidth: 1.5,
+          })}
+        </View>
+      )}
       {mask ? (
         <MaskInput
           value={field.value}
@@ -103,6 +135,8 @@ export function TextField({
           maxLength={maxLength}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          editable={editable}
+          {...textInputProps}
         />
       ) : (
         <TextInput
@@ -114,6 +148,7 @@ export function TextField({
             },
             typography.body,
             { color: colors.ink },
+            textStyle,
           ]}
           placeholder={placeholder}
           placeholderTextColor={colors.inkFaint}
@@ -127,6 +162,8 @@ export function TextField({
           multiline={multiline}
           numberOfLines={numberOfLines}
           textAlignVertical={multiline ? 'top' : 'center'}
+          editable={editable}
+          {...textInputProps}
         />
       )}
       {secure && !multiline && (
@@ -140,7 +177,28 @@ export function TextField({
           </Text>
         </Pressable>
       )}
-      {iconRight && !multiline && <View style={{ marginLeft: spacing.sm }}>{iconRight}</View>}
+      {rightIcon && !multiline && (
+        <View style={{ marginLeft: spacing.sm }}>
+          {React.cloneElement(rightIcon as React.ReactElement, {
+            size: 20,
+            color: getIconColor(),
+            strokeWidth: 1.5,
+          })}
+        </View>
+      )}
+      {badge && !multiline && (
+        <View style={{
+          backgroundColor: '#E5E7EB',
+          paddingHorizontal: 8,
+          paddingVertical: 4,
+          borderRadius: 8,
+          marginLeft: spacing.sm,
+        }}>
+          <Text style={[typography.micro, { color: '#6B7280', fontWeight: '600' }]}>
+            {badge}
+          </Text>
+        </View>
+      )}
       {suffix && !multiline && (
         <Text style={[typography.body, { color: colors.inkSoft, marginLeft: spacing.sm }]}>
           {suffix}
@@ -169,6 +227,15 @@ export function TextField({
     );
   };
 
+  const renderErrorMessage = () => {
+    if (!error) return null;
+    return (
+      <Text style={[typography.micro, { color: '#B5402C', marginTop: spacing.xs }]}>
+        {error}
+      </Text>
+    );
+  };
+
   if (name && control) {
     return (
       <Controller
@@ -178,13 +245,14 @@ export function TextField({
         render={({ field }) => (
           <View style={{ marginBottom: spacing.md }}>
             {label && (
-              <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.xs }]}>
+              <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.xs, fontSize: 12 }]}>
                 {label}
               </Text>
             )}
             {renderInput(field)}
             {showCharCount && renderCharCount(field)}
-            {helperText && (
+            {error && renderErrorMessage()}
+            {helperText && !error && (
               <Text style={[typography.micro, { color: getHelperColor(), marginTop: spacing.xs }]}>
                 {helperText}
               </Text>
@@ -198,7 +266,7 @@ export function TextField({
   return (
     <View style={{ marginBottom: spacing.md }}>
       {label && (
-        <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.xs }]}>
+        <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.xs, fontSize: 12 }]}>
           {label}
         </Text>
       )}
@@ -207,7 +275,8 @@ export function TextField({
         value: value || '',
       })}
       {showCharCount && renderCharCount({ value: value || '' })}
-      {helperText && (
+      {error && renderErrorMessage()}
+      {helperText && !error && (
         <Text style={[typography.micro, { color: getHelperColor(), marginTop: spacing.xs }]}>
           {helperText}
         </Text>

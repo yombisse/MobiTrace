@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, TextInput, ActivityIndicator, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, ActivityIndicator, Alert, Image, ScrollView } from 'react-native';
 import { useTheme } from '../../theme';
 import { Button } from './Button';
-import { X, Image as ImageIcon } from 'lucide-react-native';
+import { TextField } from './TextField';
+import { XCircle, Image as ImageIcon } from 'lucide-react-native';
 import { launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
 import { UpdateReseauRequest } from '../../api/types';
 
@@ -21,7 +22,7 @@ export function EditReseauModal({
   isLoading = false,
   initialData,
 }: EditReseauModalProps) {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, spacing, radius, typography } = useTheme();
   const [nom, setNom] = useState(initialData.nom);
   const [logoUri, setLogoUri] = useState<string | null>(initialData.logo);
 
@@ -66,29 +67,25 @@ export function EditReseauModal({
   return (
     <Modal
       visible={isVisible}
-      animationType="fade"
-      transparent={true}
+      animationType="slide"
+      transparent
       onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.modalContainer, { backgroundColor: colors.surface }]}>
-          <View style={[styles.header, { borderBottomColor: colors.line }]}>
-            <Text style={[typography.h2, { color: colors.ink }]}>
+        <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+          <View style={styles.header}>
+            <Text style={[typography.h2, { color: colors.ink, fontWeight: '700', marginLeft: 100 }]}>
               Modifier le réseau
             </Text>
             <Pressable onPress={handleClose} style={styles.closeButton}>
-              <X size={24} color={colors.ink} />
+              <XCircle size={24} color={colors.inkSoft} />
             </Pressable>
           </View>
 
-          <View style={styles.content}>
-            <Text style={[typography.body, { color: colors.ink, marginBottom: 8 }]}>
-              Nom du réseau *
-            </Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: colors.background, borderColor: colors.line, color: colors.ink }]}
+          <ScrollView style={styles.scrollContent}>
+            <TextField
+              label="Nom du réseau"
               placeholder="Nom du réseau"
-              placeholderTextColor={colors.inkFaint}
               value={nom}
               onChangeText={setNom}
             />
@@ -104,7 +101,7 @@ export function EditReseauModal({
                   onPress={() => setLogoUri(null)}
                   style={[styles.removeLogoButton, { backgroundColor: colors.brick }]}
                 >
-                  <X size={16} color={colors.surface} />
+                  <XCircle size={16} color={colors.surface} />
                 </Pressable>
               </View>
             ) : (
@@ -118,25 +115,25 @@ export function EditReseauModal({
                 </Text>
               </Pressable>
             )}
-          </View>
 
-          <View style={[styles.footer, { borderTopColor: colors.line }]}>
-            <Button
-              variant="outline"
-              label="Annuler"
-              onPress={handleClose}
-              disabled={isLoading}
-            />
-            <View style={{ marginTop: spacing.sm }}>
+            <View style={[styles.buttonContainer, { marginTop: spacing.xl }]}>
               <Button
-                variant="primary"
-                label="Enregistrer"
-                onPress={handleUpdate}
-                disabled={isLoading || !nom.trim()}
-                iconRight={isLoading ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
+                variant="outline"
+                label="Annuler"
+                onPress={handleClose}
+                disabled={isLoading}
               />
+              <View style={{ marginTop: spacing.sm }}>
+                <Button
+                  variant="primary"
+                  label="Enregistrer"
+                  onPress={handleUpdate}
+                  disabled={isLoading || !nom.trim()}
+                  iconRight={isLoading ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
+                />
+              </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -147,38 +144,26 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    justifyContent: 'flex-end',
   },
-  modalContainer: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 20,
-    overflow: 'hidden',
+  modalContent: {
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '70%',
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 30,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    borderBottomWidth: 1,
+    marginBottom: 20,
+    paddingTop: 20,
   },
   closeButton: {
-    width: 44,
-    height: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
+    padding: 4,
   },
   logoPreviewContainer: {
     position: 'relative',
@@ -207,12 +192,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 16,
   },
-  footer: {
-    padding: 20,
-    borderTopWidth: 1,
+  buttonContainer: {
+    gap: 8,
   },
 });

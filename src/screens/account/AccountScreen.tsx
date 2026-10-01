@@ -5,6 +5,7 @@ import { useTheme } from '../../theme';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Button, Avatar } from '../../components/ui';
 import { ProfilePhotoPicker } from '../../components/feature';
+import { ChangePasswordModal } from '../../components/modals';
 import AuthService from '../../services/AuthService';
 import { User as UserType } from '../../api/types';
 import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X, Network } from 'lucide-react-native';
@@ -24,6 +25,7 @@ export function AccountScreen() {
     email: '',
     localisation_point: '',
   });
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
 
   useEffect(() => {
     fetchUserDetails();
@@ -373,7 +375,7 @@ export function AccountScreen() {
               <ChevronRight size={20} color={colors.inkFaint} />
             </Pressable>
             <View style={[styles.menuDivider, { backgroundColor: colors.line }]} />
-            <Pressable style={styles.menuItem} onPress={() => navigation.navigate('ChangePassword' as never)}>
+            <Pressable style={styles.menuItem} onPress={() => setShowChangePasswordModal(true)}>
               <View style={[styles.menuIcon, { backgroundColor: colors.mint }]}>
                 <Lock size={18} color={colors.forestDeep} />
               </View>
@@ -424,6 +426,11 @@ export function AccountScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      <ChangePasswordModal
+        visible={showChangePasswordModal}
+        onClose={() => setShowChangePasswordModal(false)}
+      />
     </View>
   );
 }
