@@ -3,11 +3,11 @@ import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, Refre
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
-import { OuvrirCaisseBottomSheet, CloturerCaisseBottomSheet } from '../../components/modals';
+import { OuvrirCaisseBottomSheet, CloturerCaisseBottomSheet, AjusterCaisseBottomSheet } from '../../components/modals';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
 import { useCaisseDashboard } from '../../hooks/useCaisseDashboard';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Plus, ArrowUp, ArrowDown, Eye, EyeOff, Calendar, ChevronRight, CheckCircle, Circle, BarChart3 } from 'lucide-react-native';
+import { Plus, ArrowUp, ArrowDown, Eye, EyeOff, Calendar, ChevronRight, CheckCircle, Circle, BarChart3, Wallet, XCircle } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -24,6 +24,7 @@ export function HomeScreen() {
   const [selectedReseau, setSelectedReseau] = useState<any>(null);
   const [showOuvrirCaisse, setShowOuvrirCaisse] = useState(false);
   const [showCloturerCaisse, setShowCloturerCaisse] = useState(false);
+  const [showAjusterCaisse, setShowAjusterCaisse] = useState(false);
   const [soldeTheorique, setSoldeTheorique] = useState({ solde_float: 0, solde_cash: 0 });
   
   const screenWidth = Dimensions.get('window').width;
@@ -143,24 +144,36 @@ export function HomeScreen() {
                         {item.reseau.nom}
                       </Text>
                     </View>
-                    <View style={[
-                      styles.statusBadge,
-                      sessionStatus === 'ouverte' ? { backgroundColor: '#10B981' } : { backgroundColor: '#EF4444' }
-                    ]}>
+                    <View style={styles.networkActions}>
                       <View style={[
-                        styles.statusDot,
-                        { backgroundColor: '#FFFFFF' }
-                      ]} />
-                      <Text style={[
-                        typography.caption,
-                        { 
-                          fontWeight: '600', 
-                          marginLeft: 4,
-                          color: '#FFFFFF'
-                        }
+                        styles.statusBadge,
+                        sessionStatus === 'ouverte' ? { backgroundColor: '#10B981' } : { backgroundColor: '#EF4444' }
                       ]}>
-                        {sessionStatus === 'ouverte' ? 'Ouverte' : 'Fermée'}
-                      </Text>
+                        <View style={[
+                          styles.statusDot,
+                          { backgroundColor: '#FFFFFF' }
+                        ]} />
+                        <Text style={[
+                          typography.caption,
+                          { 
+                            fontWeight: '600', 
+                            marginLeft: 4,
+                            color: '#FFFFFF'
+                          }
+                        ]}>
+                          {sessionStatus === 'ouverte' ? 'Ouverte' : 'Fermée'}
+                        </Text>
+                      </View>
+                      <Pressable
+                        onPress={() => {
+                          setSelectedReseau(item);
+                          setShowAjusterCaisse(true);
+                        }}
+                        style={styles.moreButton}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Wallet size={24} color="rgba(255, 255, 255, 0.9)" />
+                      </Pressable>
                     </View>
                   </View>
                   
@@ -409,6 +422,78 @@ export function HomeScreen() {
           onCloturee={handleCaisseCloturee}
         />
       )}
+
+      {selectedReseau && (
+        <AjusterCaisseBottomSheet
+          visible={showAjusterCaisse}
+          onClose={() => setShowAjusterCaisse(false)}
+          onAjustementGlobal={() => {
+            setShowAjusterCaisse(false);
+            const sessionStatus = selectedReseau.session?.statut;
+            if (sessionStatus === 'ouverte') {
+              (navigation as any).navigate('CaisseStack', {
+                screen: 'AjusterCaisse',
+                params: {
+                  reseauId: selectedReseau.reseau.id,
+                  reseauNom: selectedReseau.reseau.nom,
+                  type: 'global',
+                },
+              });
+            } else {
+              setShowOuvrirCaisse(true);
+            }
+          }}
+          onAjustementFloat={() => {
+            setShowAjusterCaisse(false);
+            const sessionStatus = selectedReseau.session?.statut;
+            if (sessionStatus === 'ouverte') {
+              (navigation as any).navigate('CaisseStack', {
+                screen: 'AjusterCaisse',
+                params: {
+                  reseauId: selectedReseau.reseau.id,
+                  reseauNom: selectedReseau.reseau.nom,
+                  type: 'float',
+                },
+              });
+            } else {
+              setShowOuvrirCaisse(true);
+            }
+          }}
+          onAjustementCash={() => {
+            setShowAjusterCaisse(false);
+            const sessionStatus = selectedReseau.session?.statut;
+            if (sessionStatus === 'ouverte') {
+              (navigation as any).navigate('CaisseStack', {
+                screen: 'AjusterCaisse',
+                params: {
+                  reseauId: selectedReseau.reseau.id,
+                  reseauNom: selectedReseau.reseau.nom,
+                  type: 'cash',
+                },
+              });
+            } else {
+              setShowOuvrirCaisse(true);
+            }
+          }}
+          onCorrigerErreur={() => {
+            setShowAjusterCaisse(false);
+            const sessionStatus = selectedReseau.session?.statut;
+            if (sessionStatus === 'ouverte') {
+              (navigation as any).navigate('CaisseStack', {
+                screen: 'AjusterCaisse',
+                params: {
+                  reseauId: selectedReseau.reseau.id,
+                  reseauNom: selectedReseau.reseau.nom,
+                  type: 'correction',
+                },
+              });
+            } else {
+              setShowOuvrirCaisse(true);
+            }
+          }}
+          reseauNom={selectedReseau.reseau.nom}
+        />
+      )}
     </View>
   );
 }
@@ -479,6 +564,14 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  networkActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  moreButton: {
+    padding: 4,
   },
   statusBadge: {
     flexDirection: 'row',

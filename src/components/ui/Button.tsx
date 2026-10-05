@@ -64,9 +64,7 @@ export function Button({
         backgroundColor: 'transparent',
       },
       destructive: {
-        borderWidth: 1,
-        borderColor: colors.brick,
-        backgroundColor: 'transparent',
+        backgroundColor: colors.brick,
       },
       text: {
         backgroundColor: 'transparent',
@@ -99,7 +97,7 @@ export function Button({
         color: colors.ink,
       },
       destructive: {
-        color: colors.brick,
+        color: colors.surface,
       },
       text: {
         color: colors.forest,

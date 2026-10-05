@@ -10,6 +10,8 @@ import { FilterPopover } from '../../components/feature';
 import { TransactionDetailModal, ExportModal } from '../../components/modals';
 import { useTransactionFilters } from '../../hooks/useTransactionFilters';
 import { useReseaux } from '../../hooks/useReseaux';
+import { SegmentedToggle } from '../../components/ui/SegmentedToggle';
+import { SessionsList } from './SessionsList';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 import { Transaction } from '../../api/types';
@@ -29,6 +31,7 @@ export function TransactionsList() {
   const [telephone, setTelephone] = useState('');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [viewMode, setViewMode] = useState<'transactions' | 'sessions'>('transactions');
   
   const {
     appliedFilters,
@@ -296,14 +299,53 @@ export function TransactionsList() {
         <View style={styles.headerTitleRow}>
           <Text style={[typography.h1, { color: colors.ink, fontWeight: '700', fontSize: 24 }]}>Historique</Text>
           <View style={styles.headerActions}>
-            {activeFilterCount > 0 ? (
-              <Pressable
-                onPress={resetAllFilters}
-                style={[styles.iconButton, { borderColor: colors.line }]}
-                accessibilityLabel="Réinitialiser les filtres"
-              >
-                <RotateCcw size={22} color={colors.inkSoft} />
-              </Pressable>
+            {viewMode === 'transactions' ? (
+              <>
+                {activeFilterCount > 0 ? (
+                  <Pressable
+                    onPress={resetAllFilters}
+                    style={[styles.iconButton, { borderColor: colors.line }]}
+                    accessibilityLabel="Réinitialiser les filtres"
+                  >
+                    <RotateCcw size={22} color={colors.inkSoft} />
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      console.log('Refresh button pressed');
+                      refetch();
+                    }}
+                    style={[styles.iconButton, { borderColor: colors.line }]}
+                  >
+                    <RefreshCw size={22} color={colors.inkSoft} />
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => {
+                    setShowExportModal(true);
+                  }}
+                  style={[styles.iconButton, { borderColor: colors.line }]}
+                >
+                  <FileDown size={22} color={colors.inkSoft} />
+                </Pressable>
+                <View style={[styles.iconButton, { borderColor: colors.line }]}>
+                  <Bell size={22} color={colors.inkSoft} />
+                </View>
+                <Pressable
+                  onPress={openFilterMenu}
+                  style={[styles.iconButton, { borderColor: colors.line }]}
+                  accessibilityLabel={`Filtres ${activeFilterCount > 0 ? `(${activeFilterCount} actifs)` : ''}`}
+                >
+                  <Filter size={22} color={colors.inkSoft} />
+                  {activeFilterCount > 0 && (
+                    <View style={[styles.filterBadge, { backgroundColor: colors.brick }]}>
+                      <Text style={[styles.filterBadgeText, { color: 'white', fontSize: 10, fontWeight: '700' }]}>
+                        {activeFilterCount}
+                      </Text>
+                    </View>
+                  )}
+                </Pressable>
+              </>
             ) : (
               <Pressable
                 onPress={() => {
@@ -315,96 +357,88 @@ export function TransactionsList() {
                 <RefreshCw size={22} color={colors.inkSoft} />
               </Pressable>
             )}
-            <Pressable
-              onPress={() => {
-                setShowExportModal(true);
-              }}
-              style={[styles.iconButton, { borderColor: colors.line }]}
-            >
-              <FileDown size={22} color={colors.inkSoft} />
-            </Pressable>
-            <View style={[styles.iconButton, { borderColor: colors.line }]}>
-              <Bell size={22} color={colors.inkSoft} />
-            </View>
-            <Pressable
-              onPress={openFilterMenu}
-              style={[styles.iconButton, { borderColor: colors.line }]}
-              accessibilityLabel={`Filtres ${activeFilterCount > 0 ? `(${activeFilterCount} actifs)` : ''}`}
-            >
-              <Filter size={22} color={colors.inkSoft} />
-              {activeFilterCount > 0 && (
-                <View style={[styles.filterBadge, { backgroundColor: colors.brick }]}>
-                  <Text style={[styles.filterBadgeText, { color: 'white', fontSize: 10, fontWeight: '700' }]}>
-                    {activeFilterCount}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
           </View>
         </View>
-
-        <View style={[styles.searchContainer, { backgroundColor: colors.background, borderColor: colors.line }]}>
-          <Search size={18} color={colors.inkFaint} />
-          <TextInput
-            style={[typography.body, { color: colors.ink, marginLeft: spacing.sm, flex: 1 }]}
-            placeholder="Rechercher par nom ou téléphone…"
-            placeholderTextColor={colors.inkFaint}
-            value={telephone}
-            onChangeText={setTelephone}
-          />
-        </View>
       </View>
 
-      {/* Résumé */}
-      <View style={[styles.summaryContainer, { backgroundColor: colors.background, borderBottomColor: colors.line }]}>
-        <Text style={[typography.caption, { color: colors.inkFaint }]}>
-          {filteredTransactions.length} transaction{filteredTransactions.length > 1 ? 's' : ''} · {formatAmount(
-            filteredTransactions.reduce((sum, t) => {
-              const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
-              return sum + montant;
-            }, 0)
-          )} FCFA
-        </Text>
-      </View>
-
-      {isError && (
-        <View style={styles.errorContainer}>
-          <Text style={[typography.body, { color: colors.inkFaint }]}>Impossible de charger les transactions</Text>
-        </View>
-      )}
-
-      {filteredTransactions.length === 0 && !isLoading ? (
-        <View style={styles.emptyState}>
-          <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>
-            Aucune transaction ne correspond à ces filtres
-          </Text>
-          <Button
-            variant="text"
-            label="Réinitialiser les filtres"
-            onPress={resetAllFilters}
-            style={{ marginTop: spacing.md }}
-          />
-        </View>
-      ) : (
-        <SectionList
-          sections={groupedTransactions}
-          renderItem={renderItem}
-          renderSectionHeader={renderSectionHeader}
-          ListHeaderComponent={renderSummaryCards}
-          ListFooterComponent={renderListFooter}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          stickySectionHeadersEnabled={true}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={handleRefresh}
-              tintColor={colors.forest}
-              colors={[colors.forest]}
-            />
-          }
+      {/* Onglets bien visibles */}
+      <View style={[styles.tabsContainer, { backgroundColor: colors.background }]}>
+        <SegmentedToggle
+          options={['Transactions', 'Sessions']}
+          selectedIndex={viewMode === 'transactions' ? 0 : 1}
+          onChange={(index) => setViewMode(index === 0 ? 'transactions' : 'sessions')}
+          variant="outline"
         />
+      </View>
+
+      {/* Barre de recherche */}
+      <View style={[styles.searchContainer, { backgroundColor: colors.background, borderColor: colors.line }]}>
+        <Search size={18} color={colors.inkFaint} />
+        <TextInput
+          style={[typography.body, { color: colors.ink, marginLeft: spacing.sm, flex: 1 }]}
+          placeholder={viewMode === 'transactions' ? "Rechercher par nom ou téléphone…" : "Rechercher par réseau…"}
+          placeholderTextColor={colors.inkFaint}
+          value={telephone}
+          onChangeText={setTelephone}
+        />
+      </View>
+
+      {viewMode === 'transactions' ? (
+        <>
+          {/* Résumé */}
+          <View style={[styles.summaryContainer, { backgroundColor: colors.background, borderBottomColor: colors.line }]}>
+            <Text style={[typography.caption, { color: colors.inkFaint }]}>
+              {filteredTransactions.length} transaction{filteredTransactions.length > 1 ? 's' : ''} · {formatAmount(
+                filteredTransactions.reduce((sum, t) => {
+                  const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
+                  return sum + montant;
+                }, 0)
+              )} FCFA
+            </Text>
+          </View>
+
+          {isError && (
+            <View style={styles.errorContainer}>
+              <Text style={[typography.body, { color: colors.inkFaint }]}>Impossible de charger les transactions</Text>
+            </View>
+          )}
+
+          {filteredTransactions.length === 0 && !isLoading ? (
+            <View style={styles.emptyState}>
+              <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>
+                Aucune transaction ne correspond à ces filtres
+              </Text>
+              <Button
+                variant="text"
+                label="Réinitialiser les filtres"
+                onPress={resetAllFilters}
+                style={{ marginTop: spacing.md }}
+              />
+            </View>
+          ) : (
+            <SectionList
+              sections={groupedTransactions}
+              renderItem={renderItem}
+              renderSectionHeader={renderSectionHeader}
+              ListHeaderComponent={renderSummaryCards}
+              ListFooterComponent={renderListFooter}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.listContent}
+              stickySectionHeadersEnabled={true}
+              showsVerticalScrollIndicator={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefetching}
+                  onRefresh={handleRefresh}
+                  tintColor={colors.forest}
+                  colors={[colors.forest]}
+                />
+              }
+            />
+          )}
+        </>
+      ) : (
+        <SessionsList searchQuery={telephone} />
       )}
 
       <FilterPopover
@@ -416,11 +450,12 @@ export function TransactionsList() {
         onReset={resetDraftFilters}
       />
 
-      <FloatingActionButton
-        onPress={handleManualEntry}
-        icon={<Plus size={24} color={colors.surface} />}
-        style={{ position: 'absolute', bottom: 24, right: 24 }}
-      />
+      {viewMode === 'transactions' && (
+        <FloatingActionButton
+          onPress={handleManualEntry}
+          icon={<Plus size={24} color={colors.surface} />}
+        />
+      )}
 
       {selectedTransaction && (
         <TransactionDetailModal
@@ -513,6 +548,11 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 14,
     borderWidth: 1,
+  },
+  tabsContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
   segmentedOption: {
     flex: 1,

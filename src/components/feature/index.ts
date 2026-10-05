@@ -20,4 +20,4 @@ export { AddReseauModal } from '../ui/AddReseauModal';
 export { EditReseauModal } from '../ui/EditReseauModal';
 export * from './FilterPopover';
 export * from './TransactionChoiceSheet';
-export * from './CNIBPhotoPicker';
+export * from './CNIBCameraScreen';

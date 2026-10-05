@@ -7,6 +7,7 @@ interface SegmentedToggleProps {
   selectedIndex: number;
   onChange: (index: number) => void;
   selectedColors?: string[]; // Couleurs personnalisées pour chaque option sélectionnée
+  variant?: 'filled' | 'outline'; // Style du toggle
 }
 
 export function SegmentedToggle({
@@ -14,14 +15,16 @@ export function SegmentedToggle({
   selectedIndex,
   onChange,
   selectedColors,
+  variant = 'filled',
 }: SegmentedToggleProps) {
   const { colors, spacing, radius, typography } = useTheme();
 
   const containerStyle: ViewStyle = {
     flexDirection: 'row',
-    backgroundColor: colors.background,
+    backgroundColor: variant === 'outline' ? 'transparent' : colors.background,
     borderRadius: radius.full,
-    padding: spacing.xs,
+    padding: variant === 'outline' ? spacing.xs : spacing.xs,
+    gap: 8,
   };
 
   const optionStyle = (index: number): ViewStyle => ({
@@ -31,9 +34,13 @@ export function SegmentedToggle({
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: index === selectedIndex 
-      ? (selectedColors?.[index] || colors.surface)
-      : 'transparent',
+    backgroundColor: variant === 'outline' 
+      ? (index === selectedIndex ? colors.forest : colors.surface)
+      : (index === selectedIndex 
+        ? (selectedColors?.[index] || colors.surface)
+        : 'transparent'),
+    borderWidth: variant === 'outline' && index === selectedIndex ? 1 : 0,
+    borderColor: variant === 'outline' && index === selectedIndex ? colors.forest : 'transparent',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: index === selectedIndex ? 0.1 : 0,
@@ -47,9 +54,11 @@ export function SegmentedToggle({
     return {
       ...typography.body,
       fontWeight,
-      color: index === selectedIndex 
-        ? (selectedColor ? '#FFFFFF' : colors.textPrimary)
-        : colors.textSecondary,
+      color: variant === 'outline'
+        ? (index === selectedIndex ? colors.surface : colors.textSecondary)
+        : (index === selectedIndex 
+          ? (selectedColor ? '#FFFFFF' : colors.textPrimary)
+          : colors.textSecondary),
     };
   };
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, ScrollView, StyleSheet, Text, Pressable, ActivityIndicator, Animated, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet, Text, Pressable, ActivityIndicator, Animated, Alert, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { AppHeader } from '../../components/layout/AppHeader';
@@ -9,13 +9,14 @@ import { Button } from '../../components/ui/Button';
 import { PaymentServiceSelector } from '../../components/feature/PaymentServiceSelector';
 import { ClientsRecentsChips } from '../../components/ClientsRecentsChips';
 import { OuvrirCaisseBottomSheet, ConsentModal } from '../../components/modals';
-import { CNIBPhotoPicker } from '../../components/feature/CNIBPhotoPicker';
+import { CNIBCameraScreen } from '../../components/feature/CNIBCameraScreen';
 import { useMesReseaux } from '../../hooks/useReseaux';
 import { useCaisseSession } from '../../hooks/useCaisseSession';
 import { Client, Reseau } from '../../api/types';
-import { Phone, User, Calendar, CreditCard, Hash, CalendarCheck, Clock, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { Phone, User, Calendar, CreditCard, Hash, CalendarCheck, Clock, ChevronDown, ChevronUp, RotateCw, Camera, X } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
 import apiClient from '../../api/client';
+import { scanCNIB } from '../../api/clients';
 
 // Constante pour le seuil de confirmation simple
 export const SEUIL_CONFIRMATION_SIMPLE = 2000;
@@ -43,6 +44,9 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   const [isIdentityExpanded, setIsIdentityExpanded] = useState(false);
   const [rectoUri, setRectoUri] = useState<string | null>(null);
   const [versoUri, setVersoUri] = useState<string | null>(null);
+  const [isScanningCNIB, setIsScanningCNIB] = useState(false);
+  const [cameraVisible, setCameraVisible] = useState(false);
+  const [cameraFace, setCameraFace] = useState<'recto' | 'verso'>('recto');
   const [clientData, setClientData] = useState({
     nom: '',
     prenoms: '',
@@ -68,6 +72,127 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   
   // Animation pour la section identité
   const identityHeight = useRef(new Animated.Value(0));
+
+  const handleScanCNIB = async () => {
+    if (!rectoUri || !versoUri) {
+      Alert.alert('Erreur', 'Veuillez capturer le recto et le verso de la pièce d\'identité');
+      return;
+    }
+
+    setIsScanningCNIB(true);
+    try {
+      const result = await scanCNIB({
+        recto: rectoUri,
+        verso: versoUri,
+      });
+
+      if (result.success && result.data) {
+        // Remplir automatiquement les champs du formulaire avec les données extraites
+        setClientData({
+          ...clientData,
+          nom: result.data.nom || '',
+          prenoms: result.data.prenoms || '',
+          dateNaissance: result.data.date_naissance || '',
+          nationalite: result.data.nationalite || '',
+          typePiece: result.data.type_piece || '',
+          numeroPiece: result.data.numero_piece || '',
+          dateDelivrancePiece: result.data.date_delivrance_piece || '',
+          dateExpirationPiece: result.data.date_expiration_piece || '',
+        });
+
+        Alert.alert(
+          'Analyse terminée',
+          'Les données de la pièce ont été extraites et remplies dans le formulaire.',
+          [
+            { text: 'OK', onPress: () => {} }
+          ]
+        );
+      } else {
+        Alert.alert('Erreur', 'L\'analyse a échoué. Veuillez réessayer.');
+      }
+    } catch (error: any) {
+      console.error('Erreur scan CNIB:', error);
+      Alert.alert('Erreur', error.message || 'Impossible d\'analyser la pièce. Veuillez réessayer.');
+    } finally {
+      setIsScanningCNIB(false);
+    }
+  };
+
+  const handleOpenCameraRecto = () => {
+    setCameraFace('recto');
+    setCameraVisible(true);
+  };
+
+  const handleOpenCameraVerso = () => {
+    setCameraFace('verso');
+    setCameraVisible(true);
+  };
+
+  const handleCameraCapture = (uri: string) => {
+    if (cameraFace === 'recto') {
+      setRectoUri(uri);
+    } else {
+      setVersoUri(uri);
+    }
+  };
+
+  // PhotoInput component for displaying captured photos
+  const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: string | null; onPress: () => void; onClear: () => void }) => {
+    const [isFocused, setIsFocused] = useState(false);
+
+    return (
+      <View style={{ marginBottom: 16, flex: 1 }}>
+        <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 4 }]}>
+          {label}
+        </Text>
+
+        {uri ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderWidth: 1,
+              paddingHorizontal: 16,
+              height: 48,
+              borderColor: isFocused ? colors.forest : colors.line,
+              borderRadius: 8,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Image source={{ uri }} style={{ width: 60, height: 38, borderRadius: 4 }} />
+            <Pressable
+              onPress={onClear}
+              style={{ marginLeft: 'auto' }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <X size={20} color={colors.brick} />
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            onPress={onPress}
+            onPressIn={() => setIsFocused(true)}
+            onPressOut={() => setIsFocused(false)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              borderWidth: 1,
+              paddingHorizontal: 16,
+              height: 48,
+              borderColor: isFocused ? colors.forest : colors.line,
+              borderRadius: 8,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Camera size={20} color={colors.inkSoft} />
+            <Text style={[typography.body, { color: colors.inkSoft, marginLeft: 8 }]}>
+              Capturer la photo
+            </Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
   
   const prefillClient = route?.params?.client as Client | undefined;
   
@@ -377,12 +502,45 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
           <Animated.View style={[styles.identityContent, { height: identityHeight.current.interpolate({ inputRange: [0, 1], outputRange: [0, 900] }), overflow: 'hidden' }]}>
             <View style={styles.identityInner}>
               {/* Scan CNIB */}
-              <CNIBPhotoPicker
-                rectoUri={rectoUri}
-                versoUri={versoUri}
-                onRectoChange={setRectoUri}
-                onVersoChange={setVersoUri}
-              />
+              <View style={styles.photosRow}>
+                <PhotoInput
+                  label="CNI Recto"
+                  uri={rectoUri}
+                  onPress={handleOpenCameraRecto}
+                  onClear={() => setRectoUri(null)}
+                />
+
+                <PhotoInput
+                  label="CNI Verso"
+                  uri={versoUri}
+                  onPress={handleOpenCameraVerso}
+                  onClear={() => setVersoUri(null)}
+                />
+              </View>
+
+              {rectoUri && versoUri && (
+                <Pressable
+                  onPress={handleScanCNIB}
+                  style={[styles.scanButton, { backgroundColor: colors.forest }]}
+                >
+                  {isScanningCNIB ? (
+                    <ActivityIndicator size="small" color={colors.surface} />
+                  ) : (
+                    <>
+                      <RotateCw size={20} color={colors.surface} />
+                      <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginLeft: 8 }]}>
+                        Analyser la pièce
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              )}
+
+              {isScanningCNIB && (
+                <Text style={[typography.caption, { color: colors.inkSoft, textAlign: 'center', marginTop: 8 }]}>
+                  Analyse de la pièce en cours...
+                </Text>
+              )}
               
               {/* Champs identité */}
               <TextField
@@ -498,6 +656,14 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
           }}
         />
       )}
+
+      {/* Camera modal for CNIB capture */}
+      <CNIBCameraScreen
+        isVisible={cameraVisible}
+        onClose={() => setCameraVisible(false)}
+        onCapture={handleCameraCapture}
+        face={cameraFace}
+      />
     </View>
   );
 }
@@ -542,6 +708,19 @@ const styles = StyleSheet.create({
   },
   identityInner: {
     paddingTop: 8,
+  },
+  photosRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  scanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginTop: 16,
   },
   stickyButton: {
     padding: 16,
