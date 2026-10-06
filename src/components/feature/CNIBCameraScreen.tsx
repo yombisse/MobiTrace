@@ -12,8 +12,10 @@ import {
 } from 'react-native';
 import { Camera, useCameraDevices, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import { useTheme } from '../../theme';
-import { X, Camera as CameraIcon, Check, RotateCw } from 'lucide-react-native';
-import ImageResizer from 'react-native-image-resizer';
+import { X, Check, RotateCw } from 'lucide-react-native';
+import ImageEditor from '@react-native-community/image-editor';
+import { computeCropRect } from '../../services/cnib/capture/cropToGuideFrame';
+import { safeResizeImage } from '../../services/cnib/capture/safeResize';
 
 const { width, height } = Dimensions.get('window');
 
@@ -67,6 +69,9 @@ export function CNIBCameraScreen({
   }, [hasPermission, requestPermission]);
 
   const handleCapture = async () => {
+    // TEMP-DEBUG-CNIB: Log entry
+    console.log('[TEMP-DEBUG-CNIB] handleCapture ENTER:', { cameraRef: !!cameraRef.current, isCapturing, isCameraReady });
+
     if (!cameraRef.current || isCapturing || !isCameraReady) return;
 
     setIsCapturing(true);
@@ -95,65 +100,75 @@ export function CNIBCameraScreen({
     if (capturedUri && !croppedUri) {
       processImage(capturedUri);
     }
-  }, [capturedUri]);
+  }, [capturedUri, croppedUri]);
 
   const processImage = async (uri: string) => {
     setIsProcessing(true);
 
     try {
       // Get image dimensions
-      Image.getSize(uri, (imgWidth, imgHeight) => {
-        // Calculate scale between screen and captured image
-        const scaleX = imgWidth / width;
-        const scaleY = imgHeight / height;
+      const dimensions = await new Promise<{ width: number; height: number }>(
+        (resolve, reject) => {
+          Image.getSize(
+            uri,
+            (imageWidth, imageHeight) => resolve({ width: imageWidth, height: imageHeight }),
+            reject
+          );
+        }
+      );
 
-        // Calculate crop area (the frame rectangle in the image)
-        const cropX = Math.round(((width - CARD_WIDTH) / 2) * scaleX);
-        const cropY = Math.round(((height - CARD_HEIGHT) / 2) * scaleY);
-        const cropWidth = Math.round(CARD_WIDTH * scaleX);
-        const cropHeight = Math.round(CARD_HEIGHT * scaleY);
+      const { width: imageWidth, height: imageHeight } = dimensions;
 
-        console.log('Crop params:', { cropX, cropY, cropWidth, cropHeight, imgWidth, imgHeight });
+      // Calculate crop area using the guide frame
+      const guideFrame = {
+        width: CARD_WIDTH,
+        height: CARD_HEIGHT,
+        x: width > 0 && CARD_WIDTH > 0 ? (width - CARD_WIDTH) / 2 : 0,
+        y: height > 0 && CARD_HEIGHT > 0 ? (height - CARD_HEIGHT) / 2 : 0,
+      };
 
-        // Resize with 'cover' mode to avoid black background
-        // This will crop to maintain aspect ratio without adding padding
-        const maxDimension = Math.max(cropWidth, cropHeight);
-        const scale = maxDimension > 2000 ? 2000 / maxDimension : 1;
-        const targetWidth = Math.round(cropWidth * scale);
-        const targetHeight = Math.round(cropHeight * scale);
+      const cropRect = computeCropRect(
+        { width: imageWidth, height: imageHeight },
+        { width: width > 0 ? width : 1, height: height > 0 ? height : 1 },
+        guideFrame
+      );
 
-        ImageResizer.createResizedImage(
-          uri,
-          targetWidth,
-          targetHeight,
-          'JPEG',
-          85,
-          0,
-          undefined,
-          false,
-          { mode: 'cover' }
-        )
-          .then((resizedImage) => {
-            setCroppedUri(resizedImage.uri);
-            setIsProcessing(false);
-            setIsCapturing(false);
-          })
-          .catch((err) => {
-            console.error('Resize error:', err);
-            // Fallback: use original image
-            setCroppedUri(uri);
-            setIsProcessing(false);
-            setIsCapturing(false);
-          });
-      }, (error) => {
-        console.error('Get size error:', error);
-        // Fallback: use original image
-        setCroppedUri(uri);
-        setIsProcessing(false);
-        setIsCapturing(false);
+      // Crop the image
+      const croppedResult = await ImageEditor.cropImage(uri, {
+        offset: { x: cropRect.x, y: cropRect.y },
+        size: { width: cropRect.width, height: cropRect.height },
       });
+
+      // Resize the cropped image to max 2000px on the longest side
+      const maxDimension = Math.max(cropRect.width, cropRect.height);
+      const scale = maxDimension > 0 && maxDimension > 2000 ? 2000 / maxDimension : 1;
+      const targetWidth = Math.round(cropRect.width * scale);
+      const targetHeight = Math.round(cropRect.height * scale);
+
+      const resizedUri = await safeResizeImage(
+        croppedResult.uri,
+        targetWidth,
+        targetHeight,
+        'JPEG',
+        85,
+        0,
+        undefined,
+        false,
+        {
+          mode: 'contain',
+          onlyScaleDown: true,
+        }
+      );
+
+      // Clean up temporary cropped file
+      // Note: The resized file is in cache, will be cleaned up by system or manually if needed
+
+      setCroppedUri(resizedUri);
+      setIsProcessing(false);
+      setIsCapturing(false);
     } catch (error) {
       console.error('Process error:', error);
+      // Fallback: use original image
       setCroppedUri(uri);
       setIsProcessing(false);
       setIsCapturing(false);
@@ -280,13 +295,13 @@ export function CNIBCameraScreen({
             {/* Dark overlay outside frame */}
             <View style={styles.overlay}>
               {/* Top dark area */}
-              <View style={[styles.darkArea, { top: 0, height: (height - CARD_HEIGHT) / 2 }]} />
+              <View style={[styles.darkArea, { top: 0, height: height > 0 ? (height - CARD_HEIGHT) / 2 : 0 }]} />
               {/* Bottom dark area */}
-              <View style={[styles.darkArea, { bottom: 0, height: (height - CARD_HEIGHT) / 2 }]} />
+              <View style={[styles.darkArea, { bottom: 0, height: height > 0 ? (height - CARD_HEIGHT) / 2 : 0 }]} />
               {/* Left dark area */}
-              <View style={[styles.darkArea, { left: 0, width: (width - CARD_WIDTH) / 2, top: (height - CARD_HEIGHT) / 2, bottom: (height - CARD_HEIGHT) / 2 }]} />
+              <View style={[styles.darkArea, { left: 0, width: width > 0 ? (width - CARD_WIDTH) / 2 : 0, top: height > 0 ? (height - CARD_HEIGHT) / 2 : 0, bottom: height > 0 ? (height - CARD_HEIGHT) / 2 : 0 }]} />
               {/* Right dark area */}
-              <View style={[styles.darkArea, { right: 0, width: (width - CARD_WIDTH) / 2, top: (height - CARD_HEIGHT) / 2, bottom: (height - CARD_HEIGHT) / 2 }]} />
+              <View style={[styles.darkArea, { right: 0, width: width > 0 ? (width - CARD_WIDTH) / 2 : 0, top: height > 0 ? (height - CARD_HEIGHT) / 2 : 0, bottom: height > 0 ? (height - CARD_HEIGHT) / 2 : 0 }]} />
 
               {/* Frame border */}
               <View
@@ -369,12 +384,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderWidth: 3,
     borderRadius: 12,
-    top: (height - CARD_HEIGHT) / 2,
-    left: (width - CARD_WIDTH) / 2,
+    top: '50%',
+    left: '50%',
+    marginTop: -CARD_HEIGHT / 2,
+    marginLeft: -CARD_WIDTH / 2,
   },
   guideTextContainer: {
     position: 'absolute',
-    top: (height - CARD_HEIGHT) / 2 - 40,
+    top: '50%',
+    marginTop: -CARD_HEIGHT / 2 - 40,
     left: 0,
     right: 0,
     alignItems: 'center',

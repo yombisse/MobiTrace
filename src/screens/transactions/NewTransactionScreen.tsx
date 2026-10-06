@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, Text, Pressable, ActivityIndicator, Animated, Alert, Image } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
@@ -10,13 +10,17 @@ import { PaymentServiceSelector } from '../../components/feature/PaymentServiceS
 import { ClientsRecentsChips } from '../../components/ClientsRecentsChips';
 import { OuvrirCaisseBottomSheet, ConsentModal } from '../../components/modals';
 import { CNIBCameraScreen } from '../../components/feature/CNIBCameraScreen';
+import { scanWithDocumentScanner } from '../../services/cnib/capture/scanWithDocumentScanner';
 import { useMesReseaux } from '../../hooks/useReseaux';
 import { useCaisseSession } from '../../hooks/useCaisseSession';
+import { useCardScan } from '../../hooks/useCardScan';
 import { Client, Reseau } from '../../api/types';
-import { Phone, User, Calendar, CreditCard, Hash, CalendarCheck, Clock, ChevronDown, ChevronUp, RotateCw, Camera, X } from 'lucide-react-native';
-import { PHONE_MASK } from '../../constants/masks';
+import { Phone, User, Calendar, CreditCard, Hash, CalendarCheck, Clock, ChevronDown, ChevronUp, Camera, X } from 'lucide-react-native';
+import { PHONE_MASK, DATE_MASK } from '../../constants/masks';
+import dayjs from 'dayjs';
 import apiClient from '../../api/client';
-import { scanCNIB } from '../../api/clients';
+import { CNIBExtractionResult, FieldStatus } from '../../services/cnib/types';
+import { mergeExtractions } from '../../services/cnib/merge';
 
 // Constante pour le seuil de confirmation simple
 export const SEUIL_CONFIRMATION_SIMPLE = 2000;
@@ -27,12 +31,71 @@ interface NouvelleTransactionScreenProps {
   route?: any;
 }
 
+// PhotoInput component for displaying captured photos
+const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: string | null; onPress: () => void; onClear: () => void }) => {
+  const [isFocused, setIsFocused] = useState(false);
+  const { colors, typography } = useTheme();
+
+  return (
+    <View style={{ marginBottom: 16, flex: 1 }}>
+      <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 4 }]}>
+        {label}
+      </Text>
+
+      {uri ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderWidth: 1,
+            paddingHorizontal: 16,
+            height: 48,
+            borderColor: isFocused ? colors.forest : colors.line,
+            borderRadius: 8,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Image source={{ uri }} style={{ width: 60, height: 38, borderRadius: 4 }} />
+          <Pressable
+            onPress={onClear}
+            style={{ marginLeft: 'auto' }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <X size={20} color={colors.brick} />
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          onPress={onPress}
+          onPressIn={() => setIsFocused(true)}
+          onPressOut={() => setIsFocused(false)}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderWidth: 1,
+            paddingHorizontal: 16,
+            height: 48,
+            borderColor: isFocused ? colors.forest : colors.line,
+            borderRadius: 8,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <Camera size={20} color={colors.inkSoft} />
+          <Text style={[typography.body, { color: colors.inkSoft, marginLeft: 8 }]}>
+            Capturer la photo
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+};
+
 export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) {
   const navigation = useNavigation();
   const { colors, spacing, typography } = useTheme();
   
   const { data: reseaux } = useMesReseaux();
-  const { verifierSessionOuverte, getSessionDuReseau, ouvrirSession } = useCaisseSession();
+  const { verifierSessionOuverte } = useCaisseSession();
   
   const [typeOperation, setTypeOperation] = useState<TypeOperation>('depot');
   const [telephone, setTelephone] = useState('');
@@ -44,9 +107,29 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   const [isIdentityExpanded, setIsIdentityExpanded] = useState(false);
   const [rectoUri, setRectoUri] = useState<string | null>(null);
   const [versoUri, setVersoUri] = useState<string | null>(null);
-  const [isScanningCNIB, setIsScanningCNIB] = useState(false);
   const [cameraVisible, setCameraVisible] = useState(false);
   const [cameraFace, setCameraFace] = useState<'recto' | 'verso'>('recto');
+  const [extractionResult, setExtractionResult] = useState<CNIBExtractionResult | null>(null);
+  const [fieldStatus, setFieldStatus] = useState<Record<string, FieldStatus>>({});
+  const [modifiedFields, setModifiedFields] = useState<Set<string>>(new Set());
+  const cardScan = useCardScan();
+
+  // Convert ISO date (YYYY-MM-DD) to DD/MM/YYYY format
+  const isoToDisplayDate = useCallback((isoDate: string | null): string => {
+    if (!isoDate) return '';
+    const parsed = dayjs(isoDate);
+    if (!parsed.isValid()) return '';
+    return parsed.format('DD/MM/YYYY');
+  }, []);
+
+  // Convert DD/MM/YYYY display format to API format (YYYY-MM-DD)
+  const displayDateToApi = useCallback((displayDate: string): string | undefined => {
+    if (!displayDate) return undefined;
+    const parsed = dayjs(displayDate, 'DD/MM/YYYY', true);
+    if (!parsed.isValid()) return undefined;
+    return parsed.format('YYYY-MM-DD');
+  }, []);
+
   const [clientData, setClientData] = useState({
     nom: '',
     prenoms: '',
@@ -73,127 +156,197 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   // Animation pour la section identité
   const identityHeight = useRef(new Animated.Value(0));
 
-  const handleScanCNIB = async () => {
-    if (!rectoUri || !versoUri) {
-      Alert.alert('Erreur', 'Veuillez capturer le recto et le verso de la pièce d\'identité');
-      return;
-    }
-
-    setIsScanningCNIB(true);
-    try {
-      const result = await scanCNIB({
-        recto: rectoUri,
-        verso: versoUri,
-      });
-
-      if (result.success && result.data) {
-        // Remplir automatiquement les champs du formulaire avec les données extraites
-        setClientData({
-          ...clientData,
-          nom: result.data.nom || '',
-          prenoms: result.data.prenoms || '',
-          dateNaissance: result.data.date_naissance || '',
-          nationalite: result.data.nationalite || '',
-          typePiece: result.data.type_piece || '',
-          numeroPiece: result.data.numero_piece || '',
-          dateDelivrancePiece: result.data.date_delivrance_piece || '',
-          dateExpirationPiece: result.data.date_expiration_piece || '',
-        });
-
-        Alert.alert(
-          'Analyse terminée',
-          'Les données de la pièce ont été extraites et remplies dans le formulaire.',
-          [
-            { text: 'OK', onPress: () => {} }
-          ]
-        );
-      } else {
-        Alert.alert('Erreur', 'L\'analyse a échoué. Veuillez réessayer.');
+  // Helper text based on field status
+  const getFieldHelper = (fieldName: string, status: FieldStatus, alternatives?: string[]): { text: string; variant: 'success' | 'neutral' | 'danger' } | null => {
+    if (status === 'doubtful') {
+      if (alternatives && alternatives.length > 0) {
+        return {
+          text: `À vérifier (autres: ${alternatives.join(', ')})`,
+          variant: 'danger',
+        };
       }
-    } catch (error: any) {
-      console.error('Erreur scan CNIB:', error);
-      Alert.alert('Erreur', error.message || 'Impossible d\'analyser la pièce. Veuillez réessayer.');
-    } finally {
-      setIsScanningCNIB(false);
+      return { text: 'À vérifier', variant: 'danger' };
+    }
+    if (status === 'derived') {
+      return { text: 'Calculée (délivrance + 10 ans)', variant: 'neutral' };
+    }
+    if (status === 'missing') {
+      return null;
+    }
+    return null;
+  };
+
+  // Update client data without overwriting manually modified fields
+  const updateClientData = (newData: Partial<typeof clientData>, newStatus: Record<string, FieldStatus>) => {
+    setClientData((prev) => {
+      const updated = { ...prev };
+      for (const [key, value] of Object.entries(newData)) {
+        if (!modifiedFields.has(key)) {
+          (updated as any)[key] = value;
+        }
+      }
+      return updated;
+    });
+    setFieldStatus((prev) => ({ ...prev, ...newStatus }));
+  };
+
+  const handleScanRecto = async () => {
+    if (!rectoUri) return;
+    const result = await cardScan.processImage(rectoUri);
+    if (result) {
+      setExtractionResult(result);
+
+      const newStatus: Record<string, FieldStatus> = {
+        nom: result.nom.status,
+        prenoms: result.prenoms.status,
+        dateNaissance: result.dateNaissance.status,
+        numeroPiece: result.numeroPiece.status,
+        dateDelivrancePiece: result.dateDelivrance.status,
+        dateExpirationPiece: result.dateExpiration.status,
+      };
+
+      updateClientData(
+        {
+          nom: result.nom.value || '',
+          prenoms: result.prenoms.value || '',
+          dateNaissance: isoToDisplayDate(result.dateNaissance.value),
+          nationalite: result.nationalite.value || clientData.nationalite || '',
+          typePiece: result.typePiece || '',
+          numeroPiece: result.numeroPiece.value || '',
+          dateDelivrancePiece: isoToDisplayDate(result.dateDelivrance.value),
+          dateExpirationPiece: isoToDisplayDate(result.dateExpiration.value),
+        },
+        newStatus
+      );
+
+      Alert.alert(
+        'Analyse terminée',
+        'Les données du recto ont été extraites. Vous pouvez capturer le verso pour compléter.',
+        [{ text: 'OK' }]
+      );
     }
   };
 
-  const handleOpenCameraRecto = () => {
-    setCameraFace('recto');
-    setCameraVisible(true);
-  };
+  const handleScanVerso = async () => {
+    if (!versoUri) return;
+    const result = await cardScan.processImage(versoUri);
+    if (result) {
+      // Merge with existing extraction
+      const merged = extractionResult ? mergeExtractions(extractionResult, result) : result;
+      setExtractionResult(merged);
 
-  const handleOpenCameraVerso = () => {
-    setCameraFace('verso');
-    setCameraVisible(true);
+      const newStatus: Record<string, FieldStatus> = {
+        nom: merged.nom.status,
+        prenoms: merged.prenoms.status,
+        dateNaissance: merged.dateNaissance.status,
+        numeroPiece: merged.numeroPiece.status,
+        dateDelivrancePiece: merged.dateDelivrance.status,
+        dateExpirationPiece: merged.dateExpiration.status,
+      };
+
+      updateClientData(
+        {
+          nom: merged.nom.value || '',
+          prenoms: merged.prenoms.value || '',
+          dateNaissance: isoToDisplayDate(merged.dateNaissance.value),
+          typePiece: merged.typePiece || '',
+          numeroPiece: merged.numeroPiece.value || '',
+          dateDelivrancePiece: isoToDisplayDate(merged.dateDelivrance.value),
+          dateExpirationPiece: isoToDisplayDate(merged.dateExpiration.value),
+          nationalite: merged.nationalite.value || clientData.nationalite || '',
+        },
+        newStatus
+      );
+
+      Alert.alert(
+        'Analyse terminée',
+        'Les données ont été fusionnées avec le recto.',
+        [{ text: 'OK' }]
+      );
+    }
   };
 
   const handleCameraCapture = (uri: string) => {
     if (cameraFace === 'recto') {
       setRectoUri(uri);
+      // Trigger OCR after capture
+      handleScanRecto();
     } else {
       setVersoUri(uri);
+      // Trigger OCR after capture
+      handleScanVerso();
+    }
+    setCameraVisible(false);
+  };
+
+  const handleOpenCameraRecto = async () => {
+    setCameraFace('recto');
+    // Try document scanner first
+    try {
+      const result = await scanWithDocumentScanner();
+      if (result.cancelled) {
+        return;
+      }
+      if (result.error) {
+        Alert.alert(
+          'Erreur du scanner',
+          result.error,
+          [
+            { text: 'Caméra classique', onPress: () => setCameraVisible(true) },
+            { text: 'Annuler', style: 'cancel' },
+          ]
+        );
+        return;
+      }
+      if (result.uri) {
+        handleCameraCapture(result.uri);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Erreur',
+        'Le scanner de document n\'est pas disponible. Utilisation de la caméra classique.',
+        [{ text: 'OK', onPress: () => setCameraVisible(true) }]
+      );
     }
   };
 
-  // PhotoInput component for displaying captured photos
-  const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: string | null; onPress: () => void; onClear: () => void }) => {
-    const [isFocused, setIsFocused] = useState(false);
-
-    return (
-      <View style={{ marginBottom: 16, flex: 1 }}>
-        <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 4 }]}>
-          {label}
-        </Text>
-
-        {uri ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              borderWidth: 1,
-              paddingHorizontal: 16,
-              height: 48,
-              borderColor: isFocused ? colors.forest : colors.line,
-              borderRadius: 8,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <Image source={{ uri }} style={{ width: 60, height: 38, borderRadius: 4 }} />
-            <Pressable
-              onPress={onClear}
-              style={{ marginLeft: 'auto' }}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <X size={20} color={colors.brick} />
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable
-            onPress={onPress}
-            onPressIn={() => setIsFocused(true)}
-            onPressOut={() => setIsFocused(false)}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              borderWidth: 1,
-              paddingHorizontal: 16,
-              height: 48,
-              borderColor: isFocused ? colors.forest : colors.line,
-              borderRadius: 8,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <Camera size={20} color={colors.inkSoft} />
-            <Text style={[typography.body, { color: colors.inkSoft, marginLeft: 8 }]}>
-              Capturer la photo
-            </Text>
-          </Pressable>
-        )}
-      </View>
-    );
+  const handleOpenCameraVerso = async () => {
+    setCameraFace('verso');
+    // Try document scanner first
+    try {
+      const result = await scanWithDocumentScanner();
+      if (result.cancelled) {
+        return;
+      }
+      if (result.error) {
+        Alert.alert(
+          'Erreur du scanner',
+          result.error,
+          [
+            { text: 'Caméra classique', onPress: () => setCameraVisible(true) },
+            { text: 'Annuler', style: 'cancel' },
+          ]
+        );
+        return;
+      }
+      if (result.uri) {
+        handleCameraCapture(result.uri);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Erreur',
+        'Le scanner de document n\'est pas disponible. Utilisation de la caméra classique.',
+        [{ text: 'OK', onPress: () => setCameraVisible(true) }]
+      );
+    }
   };
-  
+
+  // Track when user manually modifies a field
+  const handleFieldChange = (field: string, value: string) => {
+    setModifiedFields((prev) => new Set([...prev, field]));
+    setClientData((prev) => ({ ...prev, [field]: value }));
+  };
+
   const prefillClient = route?.params?.client as Client | undefined;
   
   // Pré-remplissage si client passé en param
@@ -206,19 +359,19 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
         setClientData({
           nom: prefillClient.nom || '',
           prenoms: prefillClient.prenoms || '',
-          dateNaissance: prefillClient.date_naissance || '',
+          dateNaissance: isoToDisplayDate(prefillClient.date_naissance),
           nationalite: prefillClient.nationalite || '',
           typePiece: prefillClient.type_piece || '',
           numeroPiece: prefillClient.numero_piece || '',
-          dateDelivrancePiece: prefillClient.date_delivrance_piece || '',
-          dateExpirationPiece: prefillClient.date_expiration_piece || '',
+          dateDelivrancePiece: isoToDisplayDate(prefillClient.date_delivrance_piece),
+          dateExpirationPiece: isoToDisplayDate(prefillClient.date_expiration_piece),
           cniRecto: '',
           cniVerso: '',
           motif: '',
         });
       }
     }
-  }, [prefillClient]);
+  }, [prefillClient, isoToDisplayDate]);
   
   // Pré-sélection du réseau le plus utilisé
   useEffect(() => {
@@ -226,7 +379,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       setReseauId(reseaux[0].id);
       setSelectedReseau(reseaux[0]);
     }
-  }, [reseaux]);
+  }, [reseaux, reseauId]);
   
   // Animation de la section identité
   useEffect(() => {
@@ -245,41 +398,40 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
         await lookupClient(cleanedPhone);
       }
     }, 400);
-    
+
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [telephone]);
   
-  const lookupClient = async (phone: string) => {
+  const lookupClient = useCallback(async (phone: string) => {
     try {
       setIsSearchingClient(true);
       const response = await apiClient.get<{ data: { found: boolean; client: Client | null } }>(
         '/clients/lookup',
         { params: { telephone: phone } }
       );
-      
+
       const { found, client } = response.data.data;
       setClientFound(found);
       setClientInfo(client);
-      
+
       if (found && client) {
         // Récupérer les infos complètes en arrière-plan
         try {
           const fullResponse = await apiClient.get<{ data: Client }>(`/clients/${client.id}`);
           const fullClient = fullResponse.data.data;
           console.log('Client complet reçu:', fullClient);
-          setClientData({
+          setClientData((prev) => ({
+            ...prev,
             nom: fullClient.nom || '',
             prenoms: fullClient.prenoms || '',
-            dateNaissance: fullClient.date_naissance || '',
+            dateNaissance: isoToDisplayDate(fullClient.date_naissance),
             nationalite: fullClient.nationalite || '',
             typePiece: fullClient.type_piece || '',
             numeroPiece: fullClient.numero_piece || '',
-            dateDelivrancePiece: (fullClient as any).date_delivrance_piece || '',
-            dateExpirationPiece: fullClient.date_expiration_piece || '',
-            cniRecto: '',
-            cniVerso: '',
-            motif: '',
-          });
+            dateDelivrancePiece: isoToDisplayDate(fullClient.date_delivrance_piece),
+            dateExpirationPiece: isoToDisplayDate(fullClient.date_expiration_piece),
+          }));
         } catch (error) {
           console.error('Erreur récupération client complet:', error);
         }
@@ -291,7 +443,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     } finally {
       setIsSearchingClient(false);
     }
-  };
+  }, [isoToDisplayDate]);
   
   const handleSelectRecentClient = (client: Client) => {
     setTelephone(client.telephone || '');
@@ -301,12 +453,12 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       setClientData({
         nom: client.nom || '',
         prenoms: client.prenoms || '',
-        dateNaissance: client.date_naissance || '',
+        dateNaissance: isoToDisplayDate(client.date_naissance),
         nationalite: client.nationalite || '',
         typePiece: client.type_piece || '',
         numeroPiece: client.numero_piece || '',
-        dateDelivrancePiece: client.date_delivrance_piece || '',
-        dateExpirationPiece: client.date_expiration_piece || '',
+        dateDelivrancePiece: isoToDisplayDate(client.date_delivrance_piece),
+        dateExpirationPiece: isoToDisplayDate(client.date_expiration_piece),
         cniRecto: '',
         cniVerso: '',
         motif: '',
@@ -371,8 +523,19 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
         montant: montantNum,
         note: note || undefined,
         client_confirme: true,
+        // Identity fields in snake_case format
+        nom: clientData.nom || undefined,
+        prenoms: clientData.prenoms || undefined,
+        date_naissance: displayDateToApi(clientData.dateNaissance),
+        nationalite: clientData.nationalite || undefined,
+        type_piece: clientData.typePiece || undefined,
+        numero_piece: clientData.numeroPiece || undefined,
+        date_delivrance_piece: displayDateToApi(clientData.dateDelivrancePiece),
+        date_expiration_piece: displayDateToApi(clientData.dateExpirationPiece),
+        cni_recto: rectoUri || undefined,
+        cni_verso: versoUri || undefined,
       });
-      
+
       Alert.alert('Succès', 'Transaction réussie !');
       navigation.goBack();
     } catch (error) {
@@ -388,10 +551,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     if (isNaN(num)) return '0';
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
-  
-  const montantNum = parseInt(montant, 10);
-  const useSimpleConfirmation = montantNum < SEUIL_CONFIRMATION_SIMPLE;
-  
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AppHeader
@@ -507,39 +667,41 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                   label="CNI Recto"
                   uri={rectoUri}
                   onPress={handleOpenCameraRecto}
-                  onClear={() => setRectoUri(null)}
+                  onClear={() => {
+                    setRectoUri(null);
+                    setExtractionResult(null);
+                    setFieldStatus({});
+                  }}
                 />
 
                 <PhotoInput
                   label="CNI Verso"
                   uri={versoUri}
                   onPress={handleOpenCameraVerso}
-                  onClear={() => setVersoUri(null)}
+                  onClear={() => {
+                    setVersoUri(null);
+                    if (extractionResult) {
+                      setExtractionResult(extractionResult);
+                    }
+                  }}
                 />
               </View>
 
-              {rectoUri && versoUri && (
-                <Pressable
-                  onPress={handleScanCNIB}
-                  style={[styles.scanButton, { backgroundColor: colors.forest }]}
-                >
-                  {isScanningCNIB ? (
-                    <ActivityIndicator size="small" color={colors.surface} />
-                  ) : (
-                    <>
-                      <RotateCw size={20} color={colors.surface} />
-                      <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginLeft: 8 }]}>
-                        Analyser la pièce
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-              )}
-
-              {isScanningCNIB && (
+              {cardScan.state === 'analysing' && (
                 <Text style={[typography.caption, { color: colors.inkSoft, textAlign: 'center', marginTop: 8 }]}>
                   Analyse de la pièce en cours...
                 </Text>
+              )}
+
+              {(rectoUri || versoUri) && cardScan.state !== 'analysing' && (
+                <Button
+                  variant="primary"
+                  label="Analyser la pièce"
+                  onPress={() => {
+                    if (rectoUri) handleScanRecto();
+                  }}
+                  style={{ marginTop: 8 }}
+                />
               )}
               
               {/* Champs identité */}
@@ -548,56 +710,71 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                 placeholder="Nom"
                 icon={<User />}
                 value={clientData.nom}
-                onChangeText={(text) => setClientData({ ...clientData, nom: text })}
+                onChangeText={(text) => handleFieldChange('nom', text)}
+                helperText={getFieldHelper('nom', fieldStatus.nom || 'missing')?.text}
+                helperVariant={getFieldHelper('nom', fieldStatus.nom || 'missing')?.variant}
               />
               <TextField
                 label="Prénoms"
                 placeholder="Prénoms"
                 icon={<User />}
                 value={clientData.prenoms}
-                onChangeText={(text) => setClientData({ ...clientData, prenoms: text })}
+                onChangeText={(text) => handleFieldChange('prenoms', text)}
+                helperText={getFieldHelper('prenoms', fieldStatus.prenoms || 'missing')?.text}
+                helperVariant={getFieldHelper('prenoms', fieldStatus.prenoms || 'missing')?.variant}
               />
               <TextField
                 label="Date de naissance"
                 placeholder="DD/MM/YYYY"
                 icon={<Calendar />}
+                mask={DATE_MASK}
                 value={clientData.dateNaissance}
-                onChangeText={(text) => setClientData({ ...clientData, dateNaissance: text })}
+                onChangeText={(text) => handleFieldChange('dateNaissance', text)}
+                helperText={getFieldHelper('dateNaissance', fieldStatus.dateNaissance || 'missing')?.text}
+                helperVariant={getFieldHelper('dateNaissance', fieldStatus.dateNaissance || 'missing')?.variant}
               />
               <TextField
                 label="Nationalité"
                 placeholder="Nationalité"
                 icon={<User />}
                 value={clientData.nationalite}
-                onChangeText={(text) => setClientData({ ...clientData, nationalite: text })}
+                onChangeText={(text) => handleFieldChange('nationalite', text)}
               />
               <TextField
                 label="Type de pièce"
                 placeholder="CNI, Passeport..."
                 icon={<CreditCard />}
                 value={clientData.typePiece}
-                onChangeText={(text) => setClientData({ ...clientData, typePiece: text })}
+                onChangeText={(text) => handleFieldChange('typePiece', text)}
               />
               <TextField
                 label="Numéro de pièce"
                 placeholder="Numéro"
                 icon={<Hash />}
                 value={clientData.numeroPiece}
-                onChangeText={(text) => setClientData({ ...clientData, numeroPiece: text })}
+                onChangeText={(text) => handleFieldChange('numeroPiece', text)}
+                helperText={getFieldHelper('numeroPiece', fieldStatus.numeroPiece || 'missing', extractionResult?.numeroPiece.alternatives)?.text}
+                helperVariant={getFieldHelper('numeroPiece', fieldStatus.numeroPiece || 'missing', extractionResult?.numeroPiece.alternatives)?.variant}
               />
               <TextField
                 label="Date de délivrance"
                 placeholder="DD/MM/YYYY"
                 icon={<CalendarCheck />}
+                mask={DATE_MASK}
                 value={clientData.dateDelivrancePiece}
-                onChangeText={(text) => setClientData({ ...clientData, dateDelivrancePiece: text })}
+                onChangeText={(text) => handleFieldChange('dateDelivrancePiece', text)}
+                helperText={getFieldHelper('dateDelivrancePiece', fieldStatus.dateDelivrancePiece || 'missing')?.text}
+                helperVariant={getFieldHelper('dateDelivrancePiece', fieldStatus.dateDelivrancePiece || 'missing')?.variant}
               />
               <TextField
                 label="Date d'expiration"
                 placeholder="DD/MM/YYYY"
                 icon={<Clock />}
+                mask={DATE_MASK}
                 value={clientData.dateExpirationPiece}
-                onChangeText={(text) => setClientData({ ...clientData, dateExpirationPiece: text })}
+                onChangeText={(text) => handleFieldChange('dateExpirationPiece', text)}
+                helperText={getFieldHelper('dateExpirationPiece', fieldStatus.dateExpirationPiece || 'missing')?.text}
+                helperVariant={getFieldHelper('dateExpirationPiece', fieldStatus.dateExpirationPiece || 'missing')?.variant}
               />
             </View>
           </Animated.View>
@@ -651,8 +828,8 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
           }}
           onClose={() => setShowConsentModal(false)}
           onConfirm={() => {
-            const montantNum = parseInt(montant, 10);
-            soumettreTransaction(selectedReseau, montantNum);
+            const finalMontantNum = parseInt(montant, 10);
+            soumettreTransaction(selectedReseau, finalMontantNum);
           }}
         />
       )}
