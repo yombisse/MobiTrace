@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 50,
   },
   infoCard: {
     borderRadius: 16,
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 8,
+    marginBottom: 50,
   },
   cancelButton: {
     flex: 1,

@@ -31,6 +31,11 @@ interface NouvelleTransactionScreenProps {
   route?: any;
 }
 
+interface TransactionEditData {
+  mode?: 'edit';
+  transaction?: any;
+}
+
 // PhotoInput component for displaying captured photos
 const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: string | null; onPress: () => void; onClear: () => void }) => {
   const [isFocused, setIsFocused] = useState(false);
@@ -93,10 +98,10 @@ const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: stri
 export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) {
   const navigation = useNavigation();
   const { colors, spacing, typography } = useTheme();
-  
+
   const { data: reseaux } = useMesReseaux();
   const { verifierSessionOuverte } = useCaisseSession();
-  
+
   const [typeOperation, setTypeOperation] = useState<TypeOperation>('depot');
   const [telephone, setTelephone] = useState('');
   const [reseauId, setReseauId] = useState('');
@@ -372,7 +377,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       }
     }
   }, [prefillClient, isoToDisplayDate]);
-  
+
   // Pré-sélection du réseau le plus utilisé
   useEffect(() => {
     if (reseaux && reseaux.length > 0 && !reseauId) {

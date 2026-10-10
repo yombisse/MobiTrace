@@ -9,6 +9,10 @@ export function useCreateTransaction() {
     onSuccess: () => {
       // Invalide la queryKey des transactions pour rafraîchir l'écran Historique
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      // Invalide les données de caisse pour mettre à jour le solde théorique
+      queryClient.invalidateQueries({ queryKey: ['caisse', 'solde'] });
+      queryClient.invalidateQueries({ queryKey: ['caisse', 'sessions', 'aujourdhui'] });
+      queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] });
     },
   });
 }

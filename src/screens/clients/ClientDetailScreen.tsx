@@ -19,6 +19,7 @@ import { TransactionListItem } from '../../components/feature/TransactionListIte
 import { EditClientModal } from '../../components/modals';
 import ClientService from '../../services/ClientService';
 import { Client, Transaction } from '../../api/types';
+import { formatPhoneNumber, formatPhoneForDisplay } from '../../utils/phone';
 import { ArrowLeft, Phone, Edit, Plus } from 'lucide-react-native';
 
 type ClientsStackParamList = {
@@ -148,7 +149,7 @@ export function ClientDetailScreen() {
 
   const handleCallPress = () => {
     if (client?.telephone) {
-      Linking.openURL(`tel:${client.telephone}`).catch(err => {
+      Linking.openURL(`tel:${formatPhoneNumber(client.telephone)}`).catch(err => {
         console.error('Error opening phone:', err);
         Alert.alert('Erreur', 'Impossible d\'ouvrir l\'application téléphone');
       });
@@ -246,7 +247,7 @@ export function ClientDetailScreen() {
           </Text>
           <View style={styles.phoneRow}>
             <Text style={[typography.body, { color: colors.inkSoft }]}>
-              {client.telephone}
+              {formatPhoneForDisplay(client.telephone)}
             </Text>
             <Pressable
               style={[styles.callButton, { backgroundColor: colors.mint }]}
@@ -303,7 +304,7 @@ export function ClientDetailScreen() {
                     Téléphone
                   </Text>
                   <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-                    {client.telephone}
+                    {formatPhoneForDisplay(client.telephone)}
                   </Text>
                 </View>
                 <View style={[styles.infoDivider, { backgroundColor: colors.line }]} />

@@ -29,7 +29,8 @@ export function SessionDetailScreen() {
     enabled: !!sessionId,
   });
 
-  const formatAmount = (amount: number): string => {
+  const formatAmount = (amount: number | null): string => {
+    if (amount === null) return '0';
     return Math.abs(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
@@ -146,6 +147,9 @@ export function SessionDetailScreen() {
   const hasEcartFloat = session.ecart_float !== 0;
   const hasEcartCash = session.ecart_cash !== 0;
   const hasEcart = hasEcartFloat || hasEcartCash;
+  const hasEcartOuvertureFloat = session.ecart_float_ouverture !== null && session.ecart_float_ouverture !== 0;
+  const hasEcartOuvertureCash = session.ecart_cash_ouverture !== null && session.ecart_cash_ouverture !== 0;
+  const hasEcartOuverture = hasEcartOuvertureFloat || hasEcartOuvertureCash;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -182,10 +186,46 @@ export function SessionDetailScreen() {
           <View style={styles.row}>
             <Text style={[typography.caption, { color: colors.inkSoft }]}>Clôture</Text>
             <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {formatTime(session.cloturee_at)}
+              {session.cloturee_at ? formatTime(session.cloturee_at) : '-'}
             </Text>
           </View>
         </View>
+
+        {/* Écart d'ouverture */}
+        {hasEcartOuverture && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <Text style={[typography.h2, { color: colors.ink, fontWeight: '700', marginBottom: 12 }]}>
+              Écart avec la dernière clôture
+            </Text>
+            <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 8 }]}>
+              (déclaré − dernier solde compté)
+            </Text>
+            {hasEcartOuvertureFloat && (
+              <View style={styles.row}>
+                <Text style={[typography.caption, { color: colors.inkSoft }]}>Float</Text>
+                <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                  {(session.ecart_float_ouverture || 0) > 0 ? '+' : ''}{formatAmount(session.ecart_float_ouverture || 0)} FCFA
+                </Text>
+              </View>
+            )}
+            {hasEcartOuvertureCash && (
+              <View style={styles.row}>
+                <Text style={[typography.caption, { color: colors.inkSoft }]}>Cash</Text>
+                <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                  {(session.ecart_cash_ouverture || 0) > 0 ? '+' : ''}{formatAmount(session.ecart_cash_ouverture || 0)} FCFA
+                </Text>
+              </View>
+            )}
+            {session.justification_ouverture && (
+              <View style={[styles.justificationBox, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', marginTop: 8 }]}>
+                <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 4 }]}>Justification</Text>
+                <Text style={[typography.body, { color: colors.ink }]}>
+                  {session.justification_ouverture}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Résumé */}
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
@@ -210,6 +250,32 @@ export function SessionDetailScreen() {
               - {formatAmount(resume.total_retraits)} FCFA
             </Text>
           </View>
+          {resume.nombre_ajustements > 0 && (
+            <>
+              <View style={styles.row}>
+                <Text style={[typography.caption, { color: colors.inkSoft }]}>Ajustements</Text>
+                <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                  {resume.nombre_ajustements}
+                </Text>
+              </View>
+              {resume.total_ajustements_float !== 0 && (
+                <View style={styles.row}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>Ajustements Float</Text>
+                  <Text style={[typography.body, { color: colors.amber, fontWeight: '600' }]}>
+                    {resume.total_ajustements_float > 0 ? '+' : ''}{formatAmount(resume.total_ajustements_float)} FCFA
+                  </Text>
+                </View>
+              )}
+              {resume.total_ajustements_cash !== 0 && (
+                <View style={styles.row}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>Ajustements Cash</Text>
+                  <Text style={[typography.body, { color: colors.amber, fontWeight: '600' }]}>
+                    {resume.total_ajustements_cash > 0 ? '+' : ''}{formatAmount(resume.total_ajustements_cash)} FCFA
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
         </View>
 
         {/* Float */}
@@ -223,19 +289,23 @@ export function SessionDetailScreen() {
               {formatAmount(session.solde_float_ouverture)} FCFA
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text style={[typography.caption, { color: colors.inkSoft }]}>Solde clôture</Text>
-            <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {formatAmount(session.solde_float_theorique)} FCFA
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={[typography.caption, { color: colors.inkSoft }]}>Solde réel</Text>
-            <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {formatAmount(session.solde_float_reel)} FCFA
-            </Text>
-          </View>
-          {hasEcartFloat && (
+          {session.solde_float_theorique !== null && (
+            <View style={styles.row}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Attendu (théorique)</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                {formatAmount(session.solde_float_theorique)} FCFA
+              </Text>
+            </View>
+          )}
+          {session.solde_float_reel !== null && (
+            <View style={styles.row}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Compté (réel)</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                {formatAmount(session.solde_float_reel)} FCFA
+              </Text>
+            </View>
+          )}
+          {hasEcartFloat && session.ecart_float !== null && (
             <View style={[styles.ecartBox, { backgroundColor: session.ecart_float > 0 ? '#FEE2E2' : '#DCFCE7', marginTop: 8 }]}>
               <Text style={[typography.caption, { color: session.ecart_float > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
                 Écart : {session.ecart_float > 0 ? '+' : ''}{formatAmount(session.ecart_float)} FCFA
@@ -255,19 +325,23 @@ export function SessionDetailScreen() {
               {formatAmount(session.solde_cash_ouverture)} FCFA
             </Text>
           </View>
-          <View style={styles.row}>
-            <Text style={[typography.caption, { color: colors.inkSoft }]}>Solde clôture</Text>
-            <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {formatAmount(session.solde_cash_theorique)} FCFA
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={[typography.caption, { color: colors.inkSoft }]}>Solde réel</Text>
-            <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {formatAmount(session.solde_cash_reel)} FCFA
-            </Text>
-          </View>
-          {hasEcartCash && (
+          {session.solde_cash_theorique !== null && (
+            <View style={styles.row}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Attendu (théorique)</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                {formatAmount(session.solde_cash_theorique)} FCFA
+              </Text>
+            </View>
+          )}
+          {session.solde_cash_reel !== null && (
+            <View style={styles.row}>
+              <Text style={[typography.caption, { color: colors.inkSoft }]}>Compté (réel)</Text>
+              <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                {formatAmount(session.solde_cash_reel)} FCFA
+              </Text>
+            </View>
+          )}
+          {hasEcartCash && session.ecart_cash !== null && (
             <View style={[styles.ecartBox, { backgroundColor: session.ecart_cash > 0 ? '#FEE2E2' : '#DCFCE7', marginTop: 8 }]}>
               <Text style={[typography.caption, { color: session.ecart_cash > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
                 Écart : {session.ecart_cash > 0 ? '+' : ''}{formatAmount(session.ecart_cash)} FCFA

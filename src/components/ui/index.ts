@@ -6,6 +6,7 @@ export * from './Avatar';
 export * from './Card';
 export * from './Banner';
 export * from './ListRow';
+export * from './ListItem';
 export * from './SegmentedToggle';
 export * from './SearchHeader';
 export * from './Image';

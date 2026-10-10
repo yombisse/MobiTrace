@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import { useTheme } from '../../theme';
 
-type ButtonVariant = 'primary' | 'outline' | 'destructive' | 'text' | 'amber';
+type ButtonVariant = 'primary' | 'outline' | 'destructive' | 'danger' | 'text' | 'amber';
 type ButtonSize = 'md' | 'sm';
 
 interface ButtonProps {
@@ -66,6 +66,9 @@ export function Button({
       destructive: {
         backgroundColor: colors.brick,
       },
+      danger: {
+        backgroundColor: colors.brick,
+      },
       text: {
         backgroundColor: 'transparent',
         paddingHorizontal: spacing.sm,
@@ -97,6 +100,9 @@ export function Button({
         color: colors.ink,
       },
       destructive: {
+        color: colors.surface,
+      },
+      danger: {
         color: colors.surface,
       },
       text: {

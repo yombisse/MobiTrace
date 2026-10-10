@@ -31,6 +31,7 @@ export interface OuvrirSessionRequest {
   reseau_id: string;
   solde_float_ouverture: number;
   solde_cash_ouverture: number;
+  justification?: string;
 }
 
 // Types pour la fermeture de session
@@ -73,7 +74,17 @@ class CaisseService {
    * POST /api/v1/caisse/sessions/ouvrir
    */
   async ouvrirSession(request: OuvrirSessionRequest): Promise<any> {
-    const response = await apiClient.post('/caisse/sessions/ouvrir', request);
+    const payload: any = {
+      reseau_id: request.reseau_id,
+      solde_float_ouverture: request.solde_float_ouverture,
+      solde_cash_ouverture: request.solde_cash_ouverture,
+    };
+    
+    if (request.justification) {
+      payload.justification = request.justification;
+    }
+    
+    const response = await apiClient.post('/caisse/sessions/ouvrir', payload);
     return response.data;
   }
 
@@ -87,7 +98,6 @@ class CaisseService {
       solde_cash_reel: request.solde_cash_reel,
     };
     
-    // N'envoyer la justification que si elle est définie
     if (request.justification) {
       payload.justification = request.justification;
     }

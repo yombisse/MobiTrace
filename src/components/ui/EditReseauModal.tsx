@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 50,
   },
   header: {
     flexDirection: 'row',

@@ -267,6 +267,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   buttonContainer: {
+    flexDirection:'row',
+    justifyContent:'space-between',
     gap: 8,
+    paddingBottom:50,
+    marginHorizontal:16
   },
 });

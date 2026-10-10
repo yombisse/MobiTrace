@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator, Modal, ScrollView } from 'react-native';
 import { useTheme } from '../theme';
 import { Button } from './ui/Button';
-import { XCircle } from 'lucide-react-native';
+import { XCircle, AlertTriangle } from 'lucide-react-native';
 import { Reseau } from '../api/types';
 import { useCaisseSession } from '../hooks/useCaisseSession';
-import { useCaisseOpeningStore } from '../store/useCaisseOpeningStore';
+import { useMesReseaux } from '../hooks/useReseaux';
+import { extractApiError, getDisplayErrorMessage } from '../utils/apiError';
 
 interface OuvrirCaisseBottomSheetProps {
   reseau: Reseau;
@@ -22,53 +23,102 @@ export function OuvrirCaisseBottomSheet({
 }: OuvrirCaisseBottomSheetProps) {
   const { colors, spacing, typography } = useTheme();
   const { ouvrirSession } = useCaisseSession();
-  const setOpeningBalance = useCaisseOpeningStore((state) => state.setOpeningBalance);
+  const { data: reseaux, refetch: refetchReseaux } = useMesReseaux();
+  
   const [soldeFloat, setSoldeFloat] = useState('');
   const [soldeCash, setSoldeCash] = useState('');
+  const [justification, setJustification] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [errorMeta, setErrorMeta] = useState<any>(null);
+  const [showJustificationField, setShowJustificationField] = useState(false);
+
+  // Pré-remplissage avec solde_suggere et rechargement des réseaux à l'ouverture
+  useEffect(() => {
+    if (visible) {
+      refetchReseaux();
+      
+      const currentReseau = reseaux?.find(r => r.id === reseau.id);
+      if (currentReseau) {
+        if (currentReseau.solde_float_suggere !== null) {
+          setSoldeFloat(String(currentReseau.solde_float_suggere));
+        } else {
+          setSoldeFloat('');
+        }
+        
+        if (currentReseau.solde_cash_suggere !== null) {
+          setSoldeCash(String(currentReseau.solde_cash_suggere));
+        } else {
+          setSoldeCash('');
+        }
+      }
+    }
+  }, [visible, reseau.id, reseaux, refetchReseaux]);
 
   const handleOuvrir = async () => {
     if (!soldeFloat.trim() || !soldeCash.trim()) {
       return;
     }
 
+    if (showJustificationField && !justification.trim()) {
+      setErrorMessage('La justification est obligatoire.');
+      return;
+    }
+
+    const soldeFloatNum = parseInt(soldeFloat, 10);
+    const soldeCashNum = parseInt(soldeCash, 10);
+
     setIsLoading(true);
     setErrorMessage('');
+    setErrorMeta(null);
     try {
       await ouvrirSession(
         reseau.id,
-        parseInt(soldeFloat, 10),
-        parseInt(soldeCash, 10)
+        soldeFloatNum,
+        soldeCashNum,
+        justification.trim() || undefined
       );
-      
-      // Stocker les soldes d'ouverture pour affichage temporaire
-      setOpeningBalance(reseau.id, parseInt(soldeFloat, 10), parseInt(soldeCash, 10));
-      
+
       setIsLoading(false);
       setSoldeFloat('');
       setSoldeCash('');
-      setErrorMessage('');
+      setJustification('');
+      setShowJustificationField(false);
+      setErrorMeta(null);
       onClose();
       onOuverte();
     } catch (error: any) {
-      console.error('Erreur ouverture caisse:', error);
       setIsLoading(false);
       
-      // Vérifier si l'erreur est liée à une session existante
-      if (error?.response?.data?.errors?.date) {
-        setErrorMessage('Une session est déjà ouverte pour ce réseau aujourd\'hui.');
-      } else if (error?.response?.data?.message) {
-        setErrorMessage(error.response.data.message);
-      } else {
-        setErrorMessage('Une erreur est survenue lors de l\'ouverture de la caisse.');
+      const { status, message, errors, meta } = extractApiError(error);
+      
+      // Session déjà ouverte
+      if (errors?.statut) {
+        setErrorMessage(message);
+        onClose();
+        onOuverte(); // Rafraîchir l'état
+        return;
       }
+      
+      // Demande de justification
+      if (errors?.justification && meta?.seuil_ecart) {
+        setErrorMeta(meta);
+        setShowJustificationField(true);
+        setErrorMessage('');
+        return;
+      }
+      
+      // Autres erreurs
+      setErrorMessage(getDisplayErrorMessage(error));
     }
   };
 
   const handleClose = () => {
     setSoldeFloat('');
     setSoldeCash('');
+    setJustification('');
+    setShowJustificationField(false);
+    setErrorMeta(null);
     setErrorMessage('');
     onClose();
   };
@@ -147,6 +197,72 @@ export function OuvrirCaisseBottomSheet({
               </Text>
             </View>
 
+            {showJustificationField && errorMeta && (
+              <View style={[styles.ecartSection, { backgroundColor: colors.background, borderColor: colors.line, marginTop: spacing.lg }]}>
+                <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
+                  Écart avec la dernière clôture (déclaré − dernier solde compté)
+                </Text>
+                
+                <View style={styles.ecartRow}>
+                  <View style={styles.ecartCol}>
+                    <Text style={[typography.caption, { color: colors.inkSoft }]}>Float</Text>
+                    <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                      {errorMeta.ecart_float > 0 ? '+' : ''}{errorMeta.ecart_float}
+                    </Text>
+                  </View>
+                  <View style={styles.ecartCol}>
+                    <Text style={[typography.caption, { color: colors.inkSoft }]}>Cash</Text>
+                    <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                      {errorMeta.ecart_cash > 0 ? '+' : ''}{errorMeta.ecart_cash}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.ecartDetails}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>
+                    Dernier solde compté : {errorMeta.solde_float_precedent} / {errorMeta.solde_cash_precedent}
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>
+                    Vous déclarez : {errorMeta.solde_float_declare} / {errorMeta.solde_cash_declare}
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>
+                    Seuil : {errorMeta.seuil_ecart}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {showJustificationField && (
+              <View style={{ marginTop: spacing.lg }}>
+                <View style={[styles.warningBanner, { backgroundColor: colors.amberSoft }]}>
+                  <AlertTriangle size={16} color={colors.amber} />
+                  <Text style={[typography.caption, { color: colors.amber, marginLeft: spacing.sm }]}>
+                    Écart supérieur au seuil
+                  </Text>
+                </View>
+                <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm, marginTop: spacing.md }]}>
+                  Justification <Text style={{ color: colors.brick }}>*</Text>
+                </Text>
+                <TextInput
+                  style={[
+                    styles.textInput,
+                    {
+                      backgroundColor: colors.background,
+                      borderColor: colors.line,
+                      color: colors.ink,
+                      height: 80,
+                      textAlignVertical: 'top',
+                    },
+                  ]}
+                  placeholder="Expliquez l'écart..."
+                  placeholderTextColor={colors.inkFaint}
+                  value={justification}
+                  onChangeText={setJustification}
+                  multiline
+                />
+              </View>
+            )}
+
             {errorMessage && (
               <View style={[styles.errorBanner, { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' }]}>
                 <Text style={[typography.caption, { color: '#DC2626' }]}>
@@ -156,19 +272,21 @@ export function OuvrirCaisseBottomSheet({
             )}
 
             <View style={[styles.buttonContainer, { marginTop: spacing.xl }]}>
-              <Button
-                variant="outline"
-                label="Annuler"
-                onPress={handleClose}
-                disabled={isLoading}
-              />
-              <View style={{ marginTop: spacing.sm }}>
+              <View style={styles.buttonRow}>
+                <Button
+                  variant="outline"
+                  label="Annuler"
+                  onPress={handleClose}
+                  disabled={isLoading}
+                  style={{ flex: 1 }}
+                />
                 <Button
                   variant="primary"
-                  label="Ouvrir la caisse"
+                  label="Ouvrir"
                   onPress={handleOuvrir}
-                  disabled={!soldeFloat.trim() || !soldeCash.trim() || isLoading}
+                  disabled={!soldeFloat.trim() || !soldeCash.trim() || (showJustificationField && !justification.trim()) || isLoading}
                   iconRight={isLoading ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
+                  style={{ flex: 1 }}
                 />
               </View>
             </View>
@@ -192,7 +310,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 50,
   },
   header: {
     flexDirection: 'row',
@@ -229,7 +347,36 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: 12,
   },
+  ecartSection: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+  },
+  ecartRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginTop: 8,
+  },
+  ecartCol: {
+    alignItems: 'center',
+  },
+  ecartDetails: {
+    marginTop: 8,
+    gap: 4,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 8,
+  },
   buttonContainer: {
     gap: 8,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom:50,
   },
 });

@@ -33,7 +33,7 @@ export function BottomTabBar({ state, descriptors, navigation }: BottomTabBarPro
         borderTopColor: colors.border,
         paddingHorizontal: spacing.sm,
         paddingVertical: spacing.sm,
-        paddingBottom: spacing.sm + 8,
+        paddingBottom: spacing.sm + 24,
       }}
     >
       {state.routes.map((route, index) => {

@@ -2,7 +2,6 @@ import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CaisseService, { CaisseSolde, CaisseSession } from '../services/CaisseService';
 import { useMesReseaux } from './useReseaux';
-import { useCaisseOpeningStore } from '../store/useCaisseOpeningStore';
 
 interface CombinedCaisseData {
   reseau: {
@@ -18,7 +17,6 @@ interface CombinedCaisseData {
 export function useCaisseDashboard() {
   const queryClient = useQueryClient();
   const { data: reseaux } = useMesReseaux();
-  const openingBalances = useCaisseOpeningStore((state) => state.openingBalances);
 
   const { data: soldes } = useQuery({
     queryKey: ['caisse', 'solde'],
@@ -37,28 +35,21 @@ export function useCaisseDashboard() {
       const solde = soldes.find((s) => s.reseau.id === reseau.id);
       const session = sessions.find((s) => s.reseau.id === reseau.id) || null;
 
-      // Si une session est ouverte et que les soldes sont à 0, utiliser les soldes d'ouverture stockés
-      // L'API /caisse/solde ne met pas à jour les soldes immédiatement après l'ouverture
-      const soldeFloatNum = typeof solde?.solde_float === 'string' 
-        ? parseFloat(solde.solde_float) 
+      const soldeFloatNum = typeof solde?.solde_float === 'string'
+        ? parseFloat(solde.solde_float)
         : solde?.solde_float || 0;
-      const soldeCashNum = typeof solde?.solde_cash === 'string' 
-        ? parseFloat(solde.solde_cash) 
+      const soldeCashNum = typeof solde?.solde_cash === 'string'
+        ? parseFloat(solde.solde_cash)
         : solde?.solde_cash || 0;
-
-      const storedOpeningBalance = openingBalances[reseau.id];
-      const useOpeningBalances = session?.statut === 'ouverte' && 
-        (soldeFloatNum === 0 || soldeCashNum === 0) &&
-        storedOpeningBalance;
 
       return {
         reseau,
-        solde_float: useOpeningBalances ? storedOpeningBalance.solde_float : soldeFloatNum,
-        solde_cash: useOpeningBalances ? storedOpeningBalance.solde_cash : soldeCashNum,
+        solde_float: soldeFloatNum,
+        solde_cash: soldeCashNum,
         session,
       };
     });
-  }, [reseaux, soldes, sessions, openingBalances]);
+  }, [reseaux, soldes, sessions]);
 
   const sessionsEnAttente = React.useMemo(() => {
     if (!sessions) return [];

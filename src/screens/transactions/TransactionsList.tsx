@@ -1,8 +1,9 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, SectionList, ActivityIndicator, StyleSheet, TextInput, Pressable, Alert, Linking, BackHandler, RefreshControl } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
+import { ListItem } from '../../components/ui/ListItem';
 import { Bell, Filter, Search, ArrowUp, ArrowDown, Plus, FileDown, RefreshCw, RotateCcw } from 'lucide-react-native';
 import { useTransactionsList } from '../../hooks/useTransactionsList';
 import { FloatingActionButton } from '../../components/ui/FloatingActionButton';
@@ -15,6 +16,7 @@ import { SessionsList } from './SessionsList';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 import { Transaction } from '../../api/types';
+import { ModifierTransactionBottomSheet } from '../../components/ModifierTransactionBottomSheet';
 
 dayjs.locale('fr');
 
@@ -31,6 +33,7 @@ export function TransactionsList() {
   const [telephone, setTelephone] = useState('');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [showModifySheet, setShowModifySheet] = useState(false);
   const [viewMode, setViewMode] = useState<'transactions' | 'sessions'>('transactions');
   
   const {
@@ -53,7 +56,7 @@ export function TransactionsList() {
 
   const apiParams = toApiParams();
 
-  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage, refetch, isRefetching } = useTransactionsList(apiParams);
+  const { data, isLoading, isError, fetchNextPage, hasNextPage, isFetchingNextPage, refetch, isRefetching, summary } = useTransactionsList(apiParams);
 
   const flatTransactions = useMemo(() => {
     return data?.pages.flatMap((page) => page.transactions) || [];
@@ -99,35 +102,19 @@ export function TransactionsList() {
     refetch();
   }, [appliedFilters, refetch]);
 
+  // Recharger les transactions quand l'écran reçoit le focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch])
+  );
+
   const formatAmount = (amount: number | string | null | undefined) => {
     if (amount === null || amount === undefined) return '0';
     const numAmount = typeof amount === 'string' ? parseFloat(amount) : amount;
     if (isNaN(numAmount)) return '0';
     return Math.abs(numAmount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
-
-  const { todayDepositsTotal, todayWithdrawalsTotal } = useMemo(() => {
-    const today = dayjs().format('YYYY-MM-DD');
-    const todays = flatTransactions.filter(
-      (t) => t && dayjs(t.created_at).format('YYYY-MM-DD') === today
-    );
-    return {
-      todayDepositsTotal: todays
-        .filter((t) => t && t.type_operation === 'depot')
-        .reduce((sum, t) => {
-          if (!t || !t.montant) return sum;
-          const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
-          return sum + montant;
-        }, 0),
-      todayWithdrawalsTotal: todays
-        .filter((t) => t && t.type_operation === 'retrait')
-        .reduce((sum, t) => {
-          if (!t || !t.montant) return sum;
-          const montant = typeof t.montant === 'string' ? parseFloat(t.montant) : t.montant;
-          return sum + montant;
-        }, 0),
-    };
-  }, [flatTransactions]);
 
   const groupedTransactions = useMemo(() => {
     const groups: Record<string, Transaction[]> = {};
@@ -186,25 +173,29 @@ export function TransactionsList() {
     }
   };
 
-  const renderSummaryCards = () => (
-    <View style={styles.summaryRow}>
-      <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        <Text style={[typography.caption, { color: colors.inkFaint }]}>Dépôts aujourd'hui</Text>
-        <Text style={[typography.h2, { color: colors.forestDeep, fontWeight: '700', marginTop: 3 }]}>
-          + {formatAmount(todayDepositsTotal)} F
-        </Text>
+  const renderSummaryCards = () => {
+    if (!summary) return null;
+
+    return (
+      <View style={styles.summaryRow}>
+        <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <Text style={[typography.caption, { color: colors.inkFaint }]}>Total dépôts</Text>
+          <Text style={[typography.h2, { color: colors.forestDeep, fontWeight: '700', marginTop: 3 }]}>
+            + {formatAmount(summary.total_depots)} F
+          </Text>
+        </View>
+        <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <Text style={[typography.caption, { color: colors.inkFaint }]}>Total retraits</Text>
+          <Text style={[typography.h2, { color: colors.brick, fontWeight: '700', marginTop: 3 }]}>
+            {summary.total_retraits > 0 ? `- ${formatAmount(summary.total_retraits)} F` : '0 F'}
+          </Text>
+        </View>
       </View>
-      <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        <Text style={[typography.caption, { color: colors.inkFaint }]}>Retraits aujourd'hui</Text>
-        <Text style={[typography.h2, { color: colors.brick, fontWeight: '700', marginTop: 3 }]}>
-          {todayWithdrawalsTotal > 0 ? `- ${formatAmount(todayWithdrawalsTotal)} F` : '0 F'}
-        </Text>
-      </View>
-    </View>
-  );
+    );
+  };
 
   const renderSectionHeader = ({ section }: { section: TransactionSection }) => (
-    <View style={[styles.sectionHeaderContainer, { backgroundColor: colors.background }]}>
+    <View style={[styles.sectionHeaderContainer, { backgroundColor: '#FFFFFF' }]}>
       <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>{section.title}</Text>
       <Text style={[typography.caption, { color: colors.inkFaint }]}>
         {section.count} transaction{section.count > 1 ? 's' : ''} · {formatAmount(section.total)} FCFA
@@ -216,51 +207,30 @@ export function TransactionsList() {
     const isDeposit = item.type_operation === 'depot';
     const { iconBg, accent } = getTransactionColors(item.type_operation as 'depot' | 'retrait');
     const statusStyle = getStatusStyle(item.statut);
-    const isFirst = index === 0;
-    const isLast = index === section.data.length - 1;
     const clientName =
       [item.client?.prenoms, item.client?.nom].filter(Boolean).join(' ') ||
       item.client?.telephone ||
       'Client inconnu';
 
     return (
-      <Pressable
-        onPress={() => {
-          setSelectedTransaction(item);
-        }}
-      >
-        <View
-          style={[
-            styles.transactionRow,
-            { backgroundColor: colors.surface },
-            isFirst && styles.groupFirst,
-            isLast && styles.groupLast,
-            !isFirst && { borderTopWidth: 1, borderTopColor: colors.line },
-          ]}
-        >
+      <ListItem
+        title={clientName}
+        subtitle={`${isDeposit ? 'Dépôt' : 'Retrait'} · ${dayjs(item.created_at).format('HH:mm')} · ${item.reseau?.nom}`}
+        trailingTop={`${isDeposit ? '+' : '-'} ${formatAmount(typeof item.montant === 'string' ? parseFloat(item.montant) : item.montant)} F`}
+        trailingBottom={
+          <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
+            <Text style={[typography.micro, { color: statusStyle.text, fontWeight: '600' }]}>
+              {statusStyle.label}
+            </Text>
+          </View>
+        }
+        leading={
           <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
             {isDeposit ? <ArrowUp size={19} color={accent} /> : <ArrowDown size={19} color={accent} />}
           </View>
-          <View style={styles.transactionInfo}>
-            <Text numberOfLines={1} style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {clientName}
-            </Text>
-            <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 2 }]}>
-              {isDeposit ? 'Dépôt' : 'Retrait'} · {dayjs(item.created_at).format('HH:mm')} · {item.reseau?.nom}
-            </Text>
-          </View>
-          <View style={styles.transactionRight}>
-            <Text style={[typography.h2, { color: accent, fontWeight: '700' }]}>
-              {isDeposit ? '+' : '-'} {formatAmount(typeof item.montant === 'string' ? parseFloat(item.montant) : item.montant)} F
-            </Text>
-            <View style={[styles.statusBadge, { backgroundColor: statusStyle.bg }]}>
-              <Text style={[typography.micro, { color: statusStyle.text, fontWeight: '600' }]}>
-                {statusStyle.label}
-              </Text>
-            </View>
-          </View>
-        </View>
-      </Pressable>
+        }
+        onPress={() => setSelectedTransaction(item)}
+      />
     );
   };
 
@@ -426,6 +396,7 @@ export function TransactionsList() {
               contentContainerStyle={styles.listContent}
               stickySectionHeadersEnabled={true}
               showsVerticalScrollIndicator={false}
+              style={{ backgroundColor: '#FFFFFF' }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefetching}
@@ -463,11 +434,22 @@ export function TransactionsList() {
           transaction={selectedTransaction}
           onClose={() => setSelectedTransaction(null)}
           onModify={() => {
-            setSelectedTransaction(null);
-            (navigation.navigate as any)('NewTransaction', {
-              mode: 'edit',
-              transaction: selectedTransaction,
-            });
+            setShowModifySheet(true);
+          }}
+          onModifySuccess={(updatedTransaction) => {
+            setSelectedTransaction(updatedTransaction);
+          }}
+        />
+      )}
+
+      {selectedTransaction && (
+        <ModifierTransactionBottomSheet
+          transaction={selectedTransaction}
+          visible={showModifySheet}
+          onClose={() => setShowModifySheet(false)}
+          onSuccess={(updatedTransaction) => {
+            setShowModifySheet(false);
+            setSelectedTransaction(updatedTransaction);
           }}
         />
       )}
@@ -578,30 +560,14 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 8,
   },
-  transactionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  groupFirst: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  groupLast: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18, marginBottom: 4 },
   iconContainer: {
     width: 44,
     height: 44,
     borderRadius: 13,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
-  transactionInfo: { flex: 1 },
-  transactionRight: { alignItems: 'flex-end', marginLeft: 8 },
-  statusBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, marginTop: 6 },
+  statusBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   errorContainer: { paddingHorizontal: 16, paddingVertical: 16 },
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 48 },
   listContent: { paddingBottom: 100 },

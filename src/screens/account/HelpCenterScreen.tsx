@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { MessageCircle, Copy, Check } from 'lucide-react-native';
+import { formatPhoneNumber } from '../../utils/phone';
 
 interface FAQItem {
   id: string;
@@ -90,7 +91,7 @@ export function HelpCenterScreen() {
 
   const copyPhoneNumber = () => {
     const phoneNumber = WHATSAPP_NUMBER.replace(/\s/g, '');
-    Linking.openURL(`tel:${phoneNumber}`).catch(() => {
+    Linking.openURL(`tel:${formatPhoneNumber(phoneNumber)}`).catch(() => {
       Alert.alert('Numéro copié', WHATSAPP_NUMBER);
     });
     setCopied(true);

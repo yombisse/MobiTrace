@@ -4,7 +4,6 @@ import {
   Text,
   FlatList,
   StyleSheet,
-  Pressable,
   ActivityIndicator,
   RefreshControl,
 } from 'react-native';
@@ -13,10 +12,12 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../theme';
 import { SearchHeader } from '../../components/ui/SearchHeader';
 import { Avatar } from '../../components/ui/Avatar';
+import { ListItem } from '../../components/ui/ListItem';
 import { EmptyState } from '../../components/feature/EmptyState';
 import ClientService from '../../services/ClientService';
 import { Client } from '../../api/types';
-import { Phone, ChevronRight, UserPlus } from 'lucide-react-native';
+import { UserPlus } from 'lucide-react-native';
+import { formatPhoneForDisplay } from '../../utils/phone';
 
 type ClientsStackParamList = {
   ClientsList: undefined;
@@ -102,7 +103,7 @@ export function ClientsList() {
     if (client.prenoms && client.nom) {
       return `${client.prenoms} ${client.nom}`;
     }
-    return client.prenoms || client.nom || 'Client';
+    return client.prenoms || client.nom || client.telephone;
   };
 
   const formatRelativeDate = (dateString: string | null | undefined) => {
@@ -136,47 +137,29 @@ export function ClientsList() {
     }
   }, [clients, searchQuery, handleSearch]);
 
-  const renderClientItem = ({ item }: { item: Client }) => (
-    <Pressable
-      style={[styles.clientCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
-      onPress={() => handleClientPress(item)}
-    >
-      <View style={styles.clientAvatar}>
-        <Avatar
-          size={48}
-          initials={getInitials(item)}
-        />
-      </View>
-      <View style={styles.clientInfo}>
-        <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-          {getFullName(item)}
-        </Text>
-        <View style={styles.clientPhone}>
-          <Phone size={14} color={colors.inkSoft} />
-          <Text style={[typography.caption, { color: colors.inkSoft, marginLeft: 4 }]}>
-            {item.telephone}
-          </Text>
-        </View>
-        {(item.nombre_transactions !== undefined || item.derniere_transaction_at) && (
-          <View style={styles.clientStats}>
-            {item.nombre_transactions !== undefined && item.nombre_transactions > 0 && (
-              <View style={[styles.statBadge, { backgroundColor: colors.mint }]}>
-                <Text style={[typography.micro, { color: colors.forestDeep, fontWeight: '600' }]}>
-                  {item.nombre_transactions} trans.
-                </Text>
-              </View>
-            )}
-            {item.derniere_transaction_at && (
-              <Text style={[typography.micro, { color: colors.inkSoft }]}>
-                Dernière : {formatRelativeDate(item.derniere_transaction_at)}
+  const renderClientItem = ({ item }: { item: Client }) => {
+    const fullName = getFullName(item);
+    const lastTransactionText = item.derniere_transaction_at ? formatRelativeDate(item.derniere_transaction_at) : null;
+    
+    return (
+      <ListItem
+        title={fullName}
+        subtitle={formatPhoneForDisplay(item.telephone)}
+        trailingTop={lastTransactionText}
+        trailingBottom={
+          item.nombre_transactions !== undefined && item.nombre_transactions > 0 ? (
+            <View style={[styles.statBadge, { backgroundColor: '#0F6B4F' }]}>
+              <Text style={styles.statBadgeText}>
+                {item.nombre_transactions} trans.
               </Text>
-            )}
-          </View>
-        )}
-      </View>
-      <ChevronRight size={20} color={colors.inkFaint} />
-    </Pressable>
-  );
+            </View>
+          ) : null
+        }
+        leading={<Avatar size={48} initials={getInitials(item)} />}
+        onPress={() => handleClientPress(item)}
+      />
+    );
+  };
 
   const renderEmptyState = () => {
     if (isLoading) return null;
@@ -224,13 +207,13 @@ export function ClientsList() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: '#FFFFFF' }]}>
         <Text style={[typography.h1, { color: colors.ink, fontWeight: '700' }]}>
           Clients
         </Text>
       </View>
 
-      <View style={styles.searchSection}>
+      <View style={[styles.searchSection, { backgroundColor: '#FFFFFF' }]}>
         <SearchHeader
           placeholder="Rechercher un nom ou un numéro..."
           value={searchQuery}
@@ -238,7 +221,7 @@ export function ClientsList() {
         />
       </View>
 
-      <View style={styles.counterSection}>
+      <View style={[styles.counterSection, { backgroundColor: '#FFFFFF' }]}>
         <Text style={[typography.caption, { color: colors.inkFaint, fontWeight: '600' }]}>
           {filteredClients.length} client{filteredClients.length !== 1 ? 's' : ''} trouvé{filteredClients.length !== 1 ? 's' : ''}
         </Text>
@@ -253,6 +236,7 @@ export function ClientsList() {
         ListFooterComponent={renderFooter}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
+        style={{ backgroundColor: '#FFFFFF' }}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -271,12 +255,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 8,
   },
   searchSection: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     paddingVertical: 8,
   },
   newClientButton: {
@@ -291,43 +275,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   counterSection: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
     paddingVertical: 12,
   },
   listContent: {
-    paddingHorizontal: 24,
+    paddingHorizontal: 0,
     paddingBottom: 24,
     flexGrow: 1,
-  },
-  clientCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    borderRadius: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-  },
-  clientAvatar: {
-    marginRight: 12,
-  },
-  clientInfo: {
-    flex: 1,
-  },
-  clientPhone: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  clientStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    gap: 8,
   },
   statBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
+  },
+  statBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#FFFFFF',
   },
   loadingContainer: {
     flex: 1,

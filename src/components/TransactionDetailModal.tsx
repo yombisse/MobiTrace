@@ -3,18 +3,20 @@ import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, Modal
 import { useTheme } from '../theme';
 import { Button } from './ui/Button';
 import { CancelTransactionModal } from './ui/CancelTransactionModal';
-import { 
-  ArrowUp, 
-  ArrowDown, 
-  Phone, 
-  Copy, 
-  XCircle, 
-  Plus, 
-  Pencil, 
-  Info 
+import { ModifierTransactionBottomSheet } from './ModifierTransactionBottomSheet';
+import {
+  ArrowUp,
+  ArrowDown,
+  Phone,
+  Copy,
+  XCircle,
+  Plus,
+  Pencil,
+  Info
 } from 'lucide-react-native';
 import { useCancelTransaction } from '../hooks/useCancelTransaction';
 import { TransactionHistory, Transaction } from '../api/types';
+import { formatPhoneNumber } from '../utils/phone';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -25,6 +27,7 @@ interface TransactionDetailModalProps {
   transaction: Transaction;
   onClose: () => void;
   onModify?: (() => void) | undefined;
+  onModifySuccess?: (updatedTransaction: Transaction) => void;
 }
 
 export function TransactionDetailModal({
@@ -32,11 +35,13 @@ export function TransactionDetailModal({
   transaction,
   onClose,
   onModify,
+  onModifySuccess,
 }: TransactionDetailModalProps) {
   const { colors, spacing, typography } = useTheme();
   const [copiedReference, setCopiedReference] = useState(false);
   const [showCancelSheet, setShowCancelSheet] = useState(false);
-  
+  const [showModifySheet, setShowModifySheet] = useState(false);
+
   const cancelTransaction = useCancelTransaction();
 
   const isDeposit = transaction.type_operation === 'depot';
@@ -87,7 +92,7 @@ export function TransactionDetailModal({
 
   const handleCallClient = () => {
     if (transaction.client?.telephone) {
-      Linking.openURL(`tel:${transaction.client.telephone}`);
+      Linking.openURL(`tel:${formatPhoneNumber(transaction.client.telephone)}`);
     }
   };
 
@@ -105,6 +110,19 @@ export function TransactionDetailModal({
         },
       }
     );
+  };
+
+  const handleModifyClick = () => {
+    if (onModify) {
+      setShowModifySheet(true);
+    }
+  };
+
+  const handleModifySuccess = (updatedTransaction: Transaction) => {
+    setShowModifySheet(false);
+    if (onModifySuccess) {
+      onModifySuccess(updatedTransaction);
+    }
   };
 
   const getHistoryIcon = (action: string) => {
@@ -344,22 +362,33 @@ export function TransactionDetailModal({
             </View>
 
             {/* Action Buttons */}
-            {!isCancelled && (
+            {!isCancelled && transaction.modifiable !== false && (
               <View style={[styles.buttonContainer, { marginTop: spacing.xl }]}>
                 {onModify && (
-                  <Button
-                    variant="primary"
-                    label="Modifier la transaction"
-                    onPress={onModify}
-                  />
+                  <View style={styles.buttonRow}>
+                    <Button
+                      variant="primary"
+                      label="Modifier"
+                      onPress={handleModifyClick}
+                      style={{ flex: 1 }}
+                    />
+                    <Button
+                      variant="danger"
+                      label="Annuler"
+                      onPress={handleCancelTransaction}
+                      style={{ flex: 1 }}
+                    />
+                  </View>
                 )}
-                <View style={{ marginTop: spacing.sm }}>
-                  <Button
-                    variant="outline"
-                    label="Annuler la transaction"
-                    onPress={handleCancelTransaction}
-                  />
-                </View>
+              </View>
+            )}
+
+            {transaction.modifiable === false && !isCancelled && (
+              <View style={[styles.warningBanner, { backgroundColor: colors.amberSoft, marginTop: spacing.xl }]}>
+                <Info size={16} color={colors.amber} />
+                <Text style={[typography.caption, { color: colors.amber, marginLeft: spacing.sm }]}>
+                  Session clôturée : utilisez un ajustement de correction
+                </Text>
               </View>
             )}
           </ScrollView>
@@ -372,6 +401,13 @@ export function TransactionDetailModal({
         onConfirm={handleConfirmCancel}
         isLoading={cancelTransaction.isPending}
         transactionAmount={typeof transaction.montant === 'string' ? parseFloat(transaction.montant) : transaction.montant}
+      />
+
+      <ModifierTransactionBottomSheet
+        transaction={transaction}
+        visible={showModifySheet}
+        onClose={() => setShowModifySheet(false)}
+        onSuccess={handleModifySuccess}
       />
     </Modal>
   );
@@ -400,7 +436,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 50,
   },
   heroSection: {
     alignItems: 'center',
@@ -486,7 +522,19 @@ const styles = StyleSheet.create({
     padding: 12,
     marginBottom: 16,
   },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 50,
+  },
   buttonContainer: {
     gap: 8,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 50,
   },
 });

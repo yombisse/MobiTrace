@@ -61,8 +61,12 @@ export function useTransactionsList(params: UseTransactionsListParams = {}) {
     },
   });
 
+  // Extraire le summary de la première page pour les totaux globaux
+  const summary = query.data?.pages[0]?.meta?.summary;
+
   return {
     ...query,
     refetch: query.refetch,
+    summary,
   };
 }

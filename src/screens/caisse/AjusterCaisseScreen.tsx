@@ -6,7 +6,9 @@ import { AppHeader } from '../../components/layout/AppHeader';
 import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import { useCaisseDashboard } from '../../hooks/useCaisseDashboard';
+import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../api/client';
+import { getDisplayErrorMessage } from '../../utils/apiError';
 
 type AjustementType = 'global' | 'float' | 'cash' | 'correction';
 
@@ -14,7 +16,8 @@ export function AjusterCaisseScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const { colors, spacing, typography } = useTheme();
-  
+  const queryClient = useQueryClient();
+
   const { data: caisseData, refetch: refetchCaisse } = useCaisseDashboard();
   
   const [ajustementType, setAjustementType] = useState<AjustementType>('global');
@@ -169,11 +172,15 @@ export function AjusterCaisseScreen() {
       }
 
       const response = await apiClient.post('/caisse/ajustements', payload);
-      
+
       if (response.data.success) {
         Alert.alert('Succès', 'Soldes ajustés avec succès. Le solde a été mis à jour.');
         // Rafraîchir les soldes
         await refetchCaisse();
+        // Invalider les queries pour rafraîchir l'état global
+        queryClient.invalidateQueries({ queryKey: ['caisse', 'solde'] });
+        queryClient.invalidateQueries({ queryKey: ['caisse', 'sessions', 'aujourdhui'] });
+        queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] });
         // Reset form
         setSoldeReelCash('');
         setSoldeReelFloat('');
@@ -182,11 +189,7 @@ export function AjusterCaisseScreen() {
       }
     } catch (error: any) {
       console.error('Erreur ajustement:', error);
-      if (error.response?.data?.message) {
-        Alert.alert('Erreur', error.response.data.message);
-      } else {
-        Alert.alert('Erreur', 'Une erreur est survenue lors de l\'ajustement');
-      }
+      Alert.alert('Erreur', getDisplayErrorMessage(error));
     } finally {
       setIsLoading(false);
     }

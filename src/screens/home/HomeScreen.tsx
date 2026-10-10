@@ -25,8 +25,7 @@ export function HomeScreen() {
   const [showOuvrirCaisse, setShowOuvrirCaisse] = useState(false);
   const [showCloturerCaisse, setShowCloturerCaisse] = useState(false);
   const [showAjusterCaisse, setShowAjusterCaisse] = useState(false);
-  const [soldeTheorique, setSoldeTheorique] = useState({ solde_float: 0, solde_cash: 0 });
-  
+
   const screenWidth = Dimensions.get('window').width;
   const networkCardWidth = screenWidth * 0.78; // 78% de l'écran
 
@@ -47,14 +46,10 @@ export function HomeScreen() {
 
   const handleReseauPress = (reseau: any) => {
     setSelectedReseau(reseau);
-    
+
     if (!reseau.session || reseau.session.statut === 'inexistante' || reseau.session.statut === 'cloturee') {
       setShowOuvrirCaisse(true);
     } else if (reseau.session.statut === 'ouverte') {
-      setSoldeTheorique({
-        solde_float: reseau.solde_float,
-        solde_cash: reseau.solde_cash,
-      });
       setShowCloturerCaisse(true);
     }
   };
@@ -416,7 +411,6 @@ export function HomeScreen() {
       {selectedReseau && selectedReseau.session && (
         <CloturerCaisseBottomSheet
           session={selectedReseau.session}
-          soldeTheorique={soldeTheorique}
           visible={showCloturerCaisse}
           onClose={() => setShowCloturerCaisse(false)}
           onCloturee={handleCaisseCloturee}

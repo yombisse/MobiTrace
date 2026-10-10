@@ -139,6 +139,7 @@ export interface Transaction {
   };
   sync_status?: SyncStatus;
   synced_at?: string | null;
+  modifiable?: boolean;
 }
 
 export interface CreateTransactionRequest {
@@ -214,6 +215,10 @@ export interface Reseau {
   logo: string | null;
   actif: boolean;
   deleted_at: string | null;
+  solde_float: number;
+  solde_cash: number;
+  solde_float_suggere: number | null;
+  solde_cash_suggere: number | null;
 }
 
 export interface CreateReseauRequest {
@@ -253,5 +258,91 @@ export interface HealthCheckResponse {
   message: string;
   data: {
     status: string;
+  };
+}
+
+// Caisse Session Types
+export interface BilanTransaction {
+  id: string;
+  type_operation: 'depot' | 'retrait';
+  montant: number;
+  reference: string;
+  client: {
+    id: string;
+    nom: string | null;
+    prenoms: string | null;
+    telephone: string;
+  };
+  created_at: string;
+}
+
+export interface AjustementCaisse {
+  id: string;
+  type: 'recharge' | 'correction';
+  montant_float: number;
+  montant_cash: number;
+  motif: string;
+  created_at: string;
+}
+
+export interface BilanSession {
+  id: string;
+  date: string;
+  reseau: {
+    id: string;
+    nom: string;
+    code: string;
+  };
+  solde_float_ouverture: number;
+  solde_cash_ouverture: number;
+  ecart_float_ouverture: number | null;
+  ecart_cash_ouverture: number | null;
+  justification_ouverture: string | null;
+  solde_float_theorique: number | null;
+  solde_cash_theorique: number | null;
+  solde_float_reel: number | null;
+  solde_cash_reel: number | null;
+  ecart_float: number | null;
+  ecart_cash: number | null;
+  justification: string | null;
+  statut: 'ouverte' | 'cloturee';
+  ouverte_at: string;
+  cloturee_at: string | null;
+}
+
+export interface BilanResume {
+  nombre_transactions: number;
+  total_depots: number;
+  total_retraits: number;
+  nombre_ajustements: number;
+  total_ajustements_float: number;
+  total_ajustements_cash: number;
+}
+
+export interface SessionBilanData {
+  session: BilanSession;
+  transactions: BilanTransaction[];
+  ajustements: AjustementCaisse[];
+  resume: BilanResume;
+}
+
+// API Error Types with Meta
+export interface ApiErrorWithMeta {
+  success: false;
+  message: string;
+  errors?: Record<string, string[]>;
+  meta?: {
+    solde_float_precedent?: number;
+    solde_cash_precedent?: number;
+    solde_float_declare?: number;
+    solde_cash_declare?: number;
+    solde_float_theorique?: number;
+    solde_cash_theorique?: number;
+    solde_float_reel?: number;
+    solde_cash_reel?: number;
+    ecart_float?: number;
+    ecart_cash?: number;
+    seuil_ecart?: number;
+    error?: string;
   };
 }

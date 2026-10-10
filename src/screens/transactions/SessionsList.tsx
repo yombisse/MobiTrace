@@ -1,7 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, SectionList, ActivityIndicator, StyleSheet, RefreshControl, Pressable } from 'react-native';
+import { View, Text, SectionList, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
+import { ListItem } from '../../components/ui/ListItem';
 import { useSessionsHistory } from '../../hooks/useSessionsHistory';
 import { SessionHistorique } from '../../services/CaisseSessionsService';
 import dayjs from 'dayjs';
@@ -84,7 +85,7 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
   };
 
   const renderSectionHeader = ({ section }: { section: SessionSection }) => (
-    <View style={[styles.sectionHeaderContainer, { backgroundColor: colors.background }]}>
+    <View style={[styles.sectionHeaderContainer, { backgroundColor: '#FFFFFF' }]}>
       <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>{section.title}</Text>
       <Text style={[typography.caption, { color: colors.inkFaint }]}>
         {section.data.length} session{section.data.length > 1 ? 's' : ''}
@@ -92,56 +93,35 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
     </View>
   );
 
-  const renderItem = ({ item, index, section }: { item: SessionHistorique; index: number; section: SessionSection }) => {
-    const isFirst = index === 0;
-    const isLast = index === section.data.length - 1;
+  const renderItem = ({ item }: { item: SessionHistorique }) => {
     const ecartTotal = getEcartTotal(item);
     const hasEcart = ecartTotal !== 0;
-
+    
     return (
-      <Pressable
-        onPress={() => {
-          (navigation.navigate as any)('SessionDetail', { sessionId: item.id });
-        }}
-      >
-        <View
-          style={[
-            styles.sessionRow,
-            { backgroundColor: colors.surface },
-            isFirst && styles.groupFirst,
-            isLast && styles.groupLast,
-            !isFirst && { borderTopWidth: 1, borderTopColor: colors.line },
-          ]}
-        >
-          <View style={styles.sessionInfo}>
-            <View style={styles.sessionHeader}>
-              <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-                {item.reseau.nom}
-              </Text>
-              {hasEcart && (
-                <View style={[styles.ecartBadge, { backgroundColor: ecartTotal > 0 ? '#FEE2E2' : '#DCFCE7' }]}>
-                  <Text style={[typography.micro, { color: ecartTotal > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
-                    {ecartTotal > 0 ? '+' : ''}{formatAmount(ecartTotal)} FCFA
-                  </Text>
-                </View>
-              )}
-            </View>
-            <View style={styles.sessionTimes}>
-              <View style={styles.timeRow}>
-                <Clock size={14} color={colors.inkSoft} />
-                <Text style={[typography.caption, { color: colors.inkSoft, marginLeft: 4 }]}>
-                  {formatTime(item.ouverte_at)} → {formatTime(item.cloturee_at)}
-                </Text>
-              </View>
-            </View>
-          </View>
-          <View style={styles.sessionRight}>
-            <Text style={[typography.caption, { color: colors.inkSoft }]}>
+      <ListItem
+        title={item.reseau.nom}
+        subtitle={`${formatTime(item.ouverte_at)} → ${formatTime(item.cloturee_at)}`}
+        trailingTop={
+          <View style={[styles.statusBadge, { backgroundColor: item.statut === 'cloturee' ? '#FEE2E2' : '#DCFCE7' }]}>
+            <Text style={[typography.micro, { color: item.statut === 'cloturee' ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
               {item.statut === 'cloturee' ? 'Clôturée' : 'Ouverte'}
             </Text>
           </View>
-        </View>
-      </Pressable>
+        }
+        trailingBottom={
+          hasEcart ? (
+            <View style={[styles.ecartBadge, { backgroundColor: ecartTotal > 0 ? '#FEE2E2' : '#DCFCE7' }]}>
+              <Text style={[typography.micro, { color: ecartTotal > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
+                {ecartTotal > 0 ? '+' : ''}{formatAmount(ecartTotal)} FCFA
+              </Text>
+            </View>
+          ) : null
+        }
+        leading={<Clock size={20} color={colors.inkSoft} />}
+        onPress={() => {
+          (navigation.navigate as any)('SessionDetail', { sessionId: item.id });
+        }}
+      />
     );
   };
 
@@ -180,6 +160,7 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
           contentContainerStyle={styles.listContent}
           stickySectionHeadersEnabled={true}
           showsVerticalScrollIndicator={false}
+          style={{ backgroundColor: '#FFFFFF' }}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -202,33 +183,11 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 8,
   },
-  sessionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 16,
-    padding: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2,
+  statusBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
-  groupFirst: { borderTopLeftRadius: 18, borderTopRightRadius: 18 },
-  groupLast: { borderBottomLeftRadius: 18, borderBottomRightRadius: 18, marginBottom: 4 },
-  sessionInfo: { flex: 1 },
-  sessionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sessionTimes: {
-    marginTop: 4,
-  },
-  timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sessionRight: { alignItems: 'flex-end', marginLeft: 8 },
   ecartBadge: {
     borderRadius: 999,
     paddingHorizontal: 8,

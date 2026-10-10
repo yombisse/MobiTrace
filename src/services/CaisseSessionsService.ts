@@ -42,16 +42,19 @@ export interface SessionBilan {
   };
   solde_float_ouverture: number;
   solde_cash_ouverture: number;
-  solde_float_theorique: number;
-  solde_cash_theorique: number;
-  solde_float_reel: number;
-  solde_cash_reel: number;
-  ecart_float: number;
-  ecart_cash: number;
+  solde_float_theorique: number | null;
+  solde_cash_theorique: number | null;
+  solde_float_reel: number | null;
+  solde_cash_reel: number | null;
+  ecart_float: number | null;
+  ecart_cash: number | null;
+  ecart_float_ouverture: number | null;
+  ecart_cash_ouverture: number | null;
   justification: string | null;
+  justification_ouverture: string | null;
   statut: 'ouverte' | 'cloturee';
   ouverte_at: string;
-  cloturee_at: string;
+  cloturee_at: string | null;
 }
 
 export interface TransactionResume {
@@ -131,7 +134,7 @@ class CaisseSessionsService {
       message: string;
       data: SessionBilanData;
     }>(`/caisse/sessions/${sessionId}/bilan`);
-    
+
     return response.data.data;
   }
 

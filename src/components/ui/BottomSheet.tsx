@@ -118,19 +118,21 @@ export function CancelTransactionBottomSheet({
         </View>
 
         <View style={[styles.buttonContainer, { marginTop: spacing.xl }]}>
-          <Button
-            variant="outline"
-            label="Annuler"
-            onPress={handleClose}
-            disabled={isLoading}
-          />
-          <View style={{ marginTop: spacing.sm }}>
+          <View style={styles.buttonRow}>
+            <Button
+              variant="outline"
+              label="Annuler"
+              onPress={handleClose}
+              disabled={isLoading}
+              style={{ flex: 1 }}
+            />
             <Button
               variant="destructive"
-              label="Confirmer l'annulation"
+              label="Confirmer"
               onPress={handleConfirm}
               disabled={!motif.trim() || isLoading}
               iconRight={isLoading ? <ActivityIndicator size="small" color={colors.brick} /> : undefined}
+              style={{ flex: 1 }}
             />
           </View>
         </View>
@@ -141,7 +143,7 @@ export function CancelTransactionBottomSheet({
 
 const styles = StyleSheet.create({
   container: {
-    paddingBottom: 24,
+    paddingBottom: 40,
   },
   header: {
     flexDirection: 'row',
@@ -167,6 +169,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   buttonContainer: {
+    gap: 8,
+  },
+  buttonRow: {
+    flexDirection: 'row',
     gap: 8,
   },
 });

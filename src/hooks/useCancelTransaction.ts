@@ -11,6 +11,9 @@ export function useCancelTransaction() {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['transactionHistory'] });
       queryClient.invalidateQueries({ queryKey: ['transaction'] });
+      queryClient.invalidateQueries({ queryKey: ['caisse', 'solde'] });
+      queryClient.invalidateQueries({ queryKey: ['caisse', 'sessions', 'aujourdhui'] });
+      queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] });
     },
   });
 }

@@ -28,21 +28,12 @@ export function CloturesEnAttenteScreen() {
   const { data: caisseData, sessionsEnAttente, isLoading, refetch } = useCaisseDashboard();
   const [selectedSession, setSelectedSession] = useState<CaisseSession | null>(null);
   const [showClotureSheet, setShowClotureSheet] = useState(false);
-  const [soldeTheorique, setSoldeTheorique] = useState({ solde_float: 0, solde_cash: 0 });
 
   const handleRefresh = () => {
     refetch();
   };
 
   const handleSessionPress = (session: CaisseSession) => {
-    // Trouver le solde correspondant à ce réseau dans caisseData
-    const reseauData = caisseData?.find((item) => item.reseau.id === session.reseau.id);
-    if (reseauData) {
-      setSoldeTheorique({
-        solde_float: reseauData.solde_float,
-        solde_cash: reseauData.solde_cash,
-      });
-    }
     setSelectedSession(session);
     setShowClotureSheet(true);
   };
@@ -143,7 +134,6 @@ export function CloturesEnAttenteScreen() {
       {selectedSession && (
         <CloturerCaisseBottomSheet
           session={selectedSession}
-          soldeTheorique={soldeTheorique}
           visible={showClotureSheet}
           onClose={() => {
             setShowClotureSheet(false);

@@ -48,7 +48,6 @@ export interface ExportPdfError {
 }
 
 export async function createTransaction(payload: CreateTransactionPayload): Promise<CreateTransactionResponse> {
-  console.log('Creating transaction with payload:', payload);
   const response = await apiClient.post<CreateTransactionResponse>('/transactions', payload);
   return response.data;
 }

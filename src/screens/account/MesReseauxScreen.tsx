@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
+import { useQueryClient } from '@tanstack/react-query';
 import { ReseauListItem, AddReseauModal, EditReseauModal } from '../../components/feature';
 import { FloatingActionButton } from '../../components/ui/FloatingActionButton';
 import NetworkService from '../../services/NetworkService';
@@ -11,6 +12,7 @@ import { ArrowLeft, RefreshCw, Plus } from 'lucide-react-native';
 export function MesReseauxScreen() {
   const navigation = useNavigation();
   const { colors, typography, spacing } = useTheme();
+  const queryClient = useQueryClient();
   const [reseaux, setReseaux] = useState<Reseau[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,10 @@ export function MesReseauxScreen() {
     try {
       setUpdatingReseauId(reseau.id);
       await NetworkService.updateReseauActif(reseau.id, newActif);
+      
+      // Invalidate queries to refresh other screens immediately
+      queryClient.invalidateQueries({ queryKey: ['reseaux'] });
+      queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] });
     } catch (err) {
       console.error('Error updating réseau:', err);
       // Revert on error

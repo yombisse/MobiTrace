@@ -4,9 +4,9 @@ import { useTheme } from '../theme';
 import { Button } from './ui/Button';
 import { XCircle, AlertTriangle } from 'lucide-react-native';
 import { useCaisseSession } from '../hooks/useCaisseSession';
-import { useCaisseOpeningStore } from '../store/useCaisseOpeningStore';
-
-const SEUIL_ECART = 500;
+import { useQuery } from '@tanstack/react-query';
+import CaisseSessionsService, { SessionBilanData } from '../services/CaisseSessionsService';
+import { extractApiError, getDisplayErrorMessage } from '../utils/apiError';
 
 interface CloturerCaisseBottomSheetProps {
   session: {
@@ -19,10 +19,6 @@ interface CloturerCaisseBottomSheetProps {
     session_id: string | null;
     created_at?: string;
   };
-  soldeTheorique: {
-    solde_float: number;
-    solde_cash: number;
-  };
   visible: boolean;
   onClose: () => void;
   onCloturee: () => void;
@@ -30,55 +26,91 @@ interface CloturerCaisseBottomSheetProps {
 
 export function CloturerCaisseBottomSheet({
   session,
-  soldeTheorique,
   visible,
   onClose,
   onCloturee,
 }: CloturerCaisseBottomSheetProps) {
   const { colors, spacing, typography } = useTheme();
   const { cloturerSession } = useCaisseSession();
-  const clearOpeningBalance = useCaisseOpeningStore((state) => state.clearOpeningBalance);
+
   const [soldeFloatCompte, setSoldeFloatCompte] = useState('');
   const [soldeCashCompte, setSoldeCashCompte] = useState('');
   const [justification, setJustification] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [bilanError, setBilanError] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMeta, setErrorMeta] = useState<any>(null);
+  const [showJustificationField, setShowJustificationField] = useState(false);
 
-  const ecartFloat = (parseInt(soldeFloatCompte || '0', 10) - soldeTheorique.solde_float);
-  const ecartCash = (parseInt(soldeCashCompte || '0', 10) - soldeTheorique.solde_cash);
-  const ecartTotal = ecartFloat + ecartCash;
-  const ecartAbsolu = Math.abs(ecartTotal);
-  const showJustification = ecartAbsolu > SEUIL_ECART;
+  // Charger le bilan pour obtenir le solde théorique du serveur
+  const { data: bilanData, isLoading: bilanLoading, isError: bilanIsError, refetch: refetchBilan } = useQuery({
+    queryKey: ['session-bilan', session.session_id],
+    queryFn: () => CaisseSessionsService.getBilan(session.session_id || ''),
+    enabled: visible && !!session.session_id,
+  });
+
+  const soldeTheorique = bilanData?.session?.solde_float_theorique ?? 0;
+  const soldeCashTheorique = bilanData?.session?.solde_cash_theorique ?? 0;
+
+  const ecartFloat = (parseInt(soldeFloatCompte || '0', 10) - soldeTheorique);
+  const ecartCash = (parseInt(soldeCashCompte || '0', 10) - soldeCashTheorique);
 
   const handleCloturer = async () => {
     if (!soldeFloatCompte.trim() || !soldeCashCompte.trim()) {
       return;
     }
 
-    if (showJustification && !justification.trim()) {
+    if (showJustificationField && !justification.trim()) {
+      setErrorMessage('La justification est obligatoire.');
       return;
     }
 
+    const soldeFloatCompteNum = parseInt(soldeFloatCompte, 10);
+    const soldeCashCompteNum = parseInt(soldeCashCompte, 10);
+
     setIsLoading(true);
+    setErrorMessage('');
+    setErrorMeta(null);
     try {
       await cloturerSession(
         session.session_id || '',
-        parseInt(soldeFloatCompte, 10),
-        parseInt(soldeCashCompte, 10),
-        showJustification ? justification : undefined
+        soldeFloatCompteNum,
+        soldeCashCompteNum,
+        justification.trim() || undefined
       );
-
-      // Effacer les soldes d'ouverture stockés après la clôture
-      clearOpeningBalance(session.reseau.id);
 
       setIsLoading(false);
       setSoldeFloatCompte('');
       setSoldeCashCompte('');
       setJustification('');
+      setShowJustificationField(false);
+      setErrorMeta(null);
+      setBilanError('');
       onClose();
       onCloturee();
-    } catch (error) {
-      console.error('Erreur clôture caisse:', error);
+    } catch (error: any) {
       setIsLoading(false);
+      
+      const { status, message, errors, meta } = extractApiError(error);
+      
+      // Session déjà clôturée
+      if (message.includes('déjà clôturée')) {
+        setErrorMessage(message);
+        onClose();
+        onCloturee(); // Rafraîchir l'état
+        return;
+      }
+      
+      // Demande de justification
+      if (errors?.justification && meta?.seuil_ecart) {
+        setErrorMeta(meta);
+        setShowJustificationField(true);
+        setErrorMessage('');
+        return;
+      }
+      
+      // Autres erreurs
+      setErrorMessage(getDisplayErrorMessage(error));
     }
   };
 
@@ -86,15 +118,19 @@ export function CloturerCaisseBottomSheet({
     setSoldeFloatCompte('');
     setSoldeCashCompte('');
     setJustification('');
+    setShowJustificationField(false);
+    setErrorMeta(null);
+    setBilanError('');
     onClose();
   };
 
   useEffect(() => {
     if (visible) {
-      setSoldeFloatCompte(String(soldeTheorique.solde_float));
-      setSoldeCashCompte(String(soldeTheorique.solde_cash));
+      // Ne pré-remplit plus les champs comptés
+      setSoldeFloatCompte('');
+      setSoldeCashCompte('');
     }
-  }, [visible, soldeTheorique]);
+  }, [visible]);
 
   return (
     <Modal
@@ -115,36 +151,68 @@ export function CloturerCaisseBottomSheet({
           </View>
 
           <ScrollView style={styles.scrollContent}>
-            <View style={[styles.reseauInfo, { backgroundColor: colors.background, borderColor: colors.line }]}>
-              <Text style={[typography.caption, { color: colors.inkSoft }]}>Réseau</Text>
-              <Text style={[typography.h2, { color: colors.forest, fontWeight: '700', marginTop: spacing.xs }]}>
-                {session.reseau.nom}
-              </Text>
-            </View>
-
-            <View style={{ marginTop: spacing.lg }}>
-              <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
-                Solde théorique (Float)
-              </Text>
-              <View style={[styles.readOnlyField, { backgroundColor: colors.background, borderColor: colors.line }]}>
-                <Text style={[typography.body, { color: colors.ink }]}>
-                  {soldeTheorique.solde_float} FCFA
+            {bilanLoading ? (
+              <View style={{ padding: spacing.xl }}>
+                <ActivityIndicator size="large" color={colors.forest} />
+                <Text style={[typography.caption, { color: colors.inkSoft, marginTop: spacing.sm, textAlign: 'center' }]}>
+                  Chargement du solde attendu...
                 </Text>
               </View>
-            </View>
-
-            <View style={{ marginTop: spacing.lg }}>
-              <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
-                Solde théorique (Cash)
-              </Text>
-              <View style={[styles.readOnlyField, { backgroundColor: colors.background, borderColor: colors.line }]}>
-                <Text style={[typography.body, { color: colors.ink }]}>
-                  {soldeTheorique.solde_cash} FCFA
+            ) : bilanIsError ? (
+              <View style={{ padding: spacing.xl }}>
+                <Text style={[typography.caption, { color: colors.brick, textAlign: 'center' }]}>
+                  {bilanError || 'Impossible de charger le solde attendu'}
                 </Text>
+                <Button
+                  variant="outline"
+                  label="Réessayer"
+                  onPress={() => refetchBilan()}
+                  style={{ marginTop: spacing.md }}
+                />
               </View>
-            </View>
+            ) : (
+              <>
+                <View style={[styles.reseauInfo, { backgroundColor: colors.background, borderColor: colors.line }]}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>Réseau</Text>
+                  <Text style={[typography.h2, { color: colors.forest, fontWeight: '700', marginTop: spacing.xs }]}>
+                    {session.reseau.nom}
+                  </Text>
+                </View>
 
-            <View style={{ marginTop: spacing.lg }}>
+                {soldeTheorique === 0 && soldeCashTheorique === 0 ? (
+                  <View style={[styles.warningBanner, { backgroundColor: colors.amberSoft, marginTop: spacing.lg }]}>
+                    <AlertTriangle size={16} color={colors.amber} />
+                    <Text style={[typography.caption, { color: colors.amber, marginLeft: spacing.sm }]}>
+                      Impossible de charger le solde attendu (null)
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <View style={{ marginTop: spacing.lg }}>
+                      <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
+                        Attendu (système) - Float
+                      </Text>
+                      <View style={[styles.readOnlyField, { backgroundColor: colors.background, borderColor: colors.line }]}>
+                        <Text style={[typography.body, { color: colors.ink }]}>
+                          {soldeTheorique} FCFA
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={{ marginTop: spacing.lg }}>
+                      <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
+                        Attendu (système) - Cash
+                      </Text>
+                      <View style={[styles.readOnlyField, { backgroundColor: colors.background, borderColor: colors.line }]}>
+                        <Text style={[typography.body, { color: colors.ink }]}>
+                          {soldeCashTheorique} FCFA
+                        </Text>
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                <View style={{ marginTop: spacing.lg }}>
               <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
                 Solde compté (Float) <Text style={{ color: colors.brick }}>*</Text>
               </Text>
@@ -188,26 +256,43 @@ export function CloturerCaisseBottomSheet({
 
             <View style={[styles.ecartSection, { backgroundColor: colors.background, borderColor: colors.line, marginTop: spacing.lg }]}>
               <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm }]}>
-                Écart calculé
+                Écart indicatif (compté − attendu)
               </Text>
-              <Text style={[
-                typography.h2,
-                {
-                  color: ecartTotal === 0 ? colors.forest : colors.brick,
-                  fontWeight: '700',
-                  marginTop: spacing.xs
-                }
-              ]}>
-                {ecartTotal > 0 ? '+' : ''}{ecartTotal} FCFA
-              </Text>
+              <View style={styles.ecartRow}>
+                <View style={styles.ecartCol}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>Float</Text>
+                  <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                    {ecartFloat > 0 ? 'Il manque ' : ecartFloat < 0 ? 'Surplus de ' : ''}
+                    {Math.abs(ecartFloat)} FCFA
+                  </Text>
+                </View>
+                <View style={styles.ecartCol}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>Cash</Text>
+                  <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                    {ecartCash > 0 ? 'Il manque ' : ecartCash < 0 ? 'Surplus de ' : ''}
+                    {Math.abs(ecartCash)} FCFA
+                  </Text>
+                </View>
+              </View>
             </View>
 
-            {showJustification && (
+            {showJustificationField && errorMeta && (
               <View style={{ marginTop: spacing.lg }}>
                 <View style={[styles.warningBanner, { backgroundColor: colors.amberSoft }]}>
                   <AlertTriangle size={16} color={colors.amber} />
                   <Text style={[typography.caption, { color: colors.amber, marginLeft: spacing.sm }]}>
-                    Écart supérieur à {SEUIL_ECART} FCFA
+                    Écart supérieur au seuil
+                  </Text>
+                </View>
+                <View style={styles.ecartDetails}>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>
+                    Attendu : {errorMeta.solde_float_theorique} / {errorMeta.solde_cash_theorique}
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>
+                    Compté : {errorMeta.solde_float_reel} / {errorMeta.solde_cash_reel}
+                  </Text>
+                  <Text style={[typography.caption, { color: colors.inkSoft }]}>
+                    Seuil : {errorMeta.seuil_ecart}
                   </Text>
                 </View>
                 <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: spacing.sm, marginTop: spacing.md }]}>
@@ -234,22 +319,26 @@ export function CloturerCaisseBottomSheet({
             )}
 
             <View style={[styles.buttonContainer, { marginTop: spacing.xl }]}>
-              <Button
-                variant="outline"
-                label="Annuler"
-                onPress={handleClose}
-                disabled={isLoading}
-              />
-              <View style={{ marginTop: spacing.sm }}>
+              <View style={styles.buttonRow}>
                 <Button
-                  variant="primary"
-                  label="Clôturer la caisse"
+                  variant="outline"
+                  label="Annuler"
+                  onPress={handleClose}
+                  disabled={isLoading}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  variant="danger"
+                  label="Clôturer"
                   onPress={handleCloturer}
-                  disabled={!soldeFloatCompte.trim() || !soldeCashCompte.trim() || (showJustification && !justification.trim()) || isLoading}
-                  iconRight={isLoading ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
+                  disabled={!soldeFloatCompte.trim() || !soldeCashCompte.trim() || (showJustificationField && !justification.trim()) || isLoading}
+                  iconRight={isLoading ? <ActivityIndicator size="small" color={colors.brick} /> : undefined}
+                  style={{ flex: 1 }}
                 />
               </View>
             </View>
+              </>
+            )}
           </ScrollView>
         </View>
       </View>
@@ -280,7 +369,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 30,
+    paddingBottom: 50,
   },
   reseauInfo: {
     borderWidth: 1,
@@ -306,7 +395,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 12,
     padding: 16,
-    alignItems: 'center',
+  },
+  ecartRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  ecartCol: {
+    flex: 1,
+  },
+  ecartDetails: {
+    marginTop: 8,
+    marginBottom: 8,
   },
   warningBanner: {
     flexDirection: 'row',
@@ -317,5 +417,10 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     gap: 8,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingBottom: 50,
   },
 });

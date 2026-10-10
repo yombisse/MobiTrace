@@ -102,6 +102,7 @@ export function ExportModal({
           flex: 1,
           paddingHorizontal: spacing.xl,
           paddingVertical: spacing.lg,
+          paddingBottom: spacing.xl + 20,
         }}
       >
         <Text
@@ -162,22 +163,33 @@ export function ExportModal({
           />
         </View>
 
-        <View style={{ gap: spacing.sm }}>
+        <View style={styles.buttonContainer}>
           <Button
             variant="primary"
-            label={isLoading ? 'Génération en cours...' : 'Générer le PDF'}
+            label={isLoading ? 'Génération...' : 'Générer'}
             onPress={handleExport}
             disabled={isLoading || !dateDebut || !dateFin}
             iconRight={isLoading ? <ActivityIndicator size="small" color="white" /> : undefined}
+            style={{ flex: 1 }}
           />
           <Button
             variant="outline"
             label="Annuler"
             onPress={handleClose}
             disabled={isLoading}
+            style={{ flex: 1 }}
           />
         </View>
       </View>
     </BottomSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  buttonContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingBottom: 50,
+  },
+});

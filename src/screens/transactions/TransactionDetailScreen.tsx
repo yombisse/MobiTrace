@@ -4,20 +4,22 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
 import { CancelTransactionModal } from '../../components/ui/CancelTransactionModal';
-import { 
-  ArrowLeft, 
-  ArrowUp, 
-  ArrowDown, 
-  Phone, 
-  Copy, 
-  XCircle, 
-  Plus, 
-  Pencil, 
-  Info 
+import { ModifierTransactionBottomSheet } from '../../components/ModifierTransactionBottomSheet';
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  Phone,
+  Copy,
+  XCircle,
+  Plus,
+  Pencil,
+  Info
 } from 'lucide-react-native';
 import { useTransactionHistory } from '../../hooks/useTransactionHistory';
 import { useCancelTransaction } from '../../hooks/useCancelTransaction';
-import { TransactionHistory } from '../../api/types';
+import { TransactionHistory, Transaction } from '../../api/types';
+import { formatPhoneNumber, formatPhoneForDisplay } from '../../utils/phone';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -25,6 +27,7 @@ dayjs.locale('fr');
 
 type RouteParams = {
   transactionId: string;
+  timestamp?: number;
 };
 
 export function TransactionDetailScreen() {
@@ -35,7 +38,8 @@ export function TransactionDetailScreen() {
   
   const [copiedReference, setCopiedReference] = useState(false);
   const [showCancelSheet, setShowCancelSheet] = useState(false);
-  
+  const [showModifySheet, setShowModifySheet] = useState(false);
+
   const cancelTransaction = useCancelTransaction();
 
   // Note: Dans un vrai cas, on utiliserait un hook pour récupérer les détails de la transaction
@@ -102,15 +106,23 @@ export function TransactionDetailScreen() {
 
   const handleCallClient = () => {
     if (transaction.client?.telephone) {
-     // const cleanPhone = transaction.client.telephone.replace(/\D/g, '');
-      Linking.openURL(`tel:${transaction.client.telephone}`);
+      Linking.openURL(`tel:${formatPhoneNumber(transaction.client.telephone)}`);
     }
   };
 
   const handleModifyTransaction = () => {
-    (navigation as any).navigate('NewTransaction', {
-      mode: 'edit',
-      transaction: transaction,
+    setShowModifySheet(true);
+  };
+
+  const handleModifySuccess = (updatedTransaction: Transaction) => {
+    setShowModifySheet(false);
+    // Mettre à jour la transaction affichée
+    (route.params as any).transaction = updatedTransaction;
+    // Forcer le re-render en mettant à jour un paramètre existant
+    const currentParams = route.params as any;
+    navigation.setParams({ 
+      ...currentParams, 
+      timestamp: Date.now() 
     });
   };
 
@@ -251,7 +263,7 @@ export function TransactionDetailScreen() {
                 {getClientFullName()}
               </Text>
               <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 2 }]}>
-                {transaction.client?.telephone || 'N/A'}
+                {transaction.client?.telephone ? formatPhoneForDisplay(transaction.client.telephone) : 'N/A'}
               </Text>
             </View>
             <Pressable
@@ -389,7 +401,7 @@ export function TransactionDetailScreen() {
       </ScrollView>
 
       {/* Action Buttons */}
-      {!isCancelled && (
+      {!isCancelled && transaction.modifiable !== false && (
         <View style={[styles.buttonContainer, { paddingHorizontal: spacing.md, paddingBottom: spacing.md }]}>
           <Button
             variant="primary"
@@ -406,12 +418,30 @@ export function TransactionDetailScreen() {
         </View>
       )}
 
+      {transaction.modifiable === false && !isCancelled && (
+        <View style={[styles.buttonContainer, { paddingHorizontal: spacing.md, paddingBottom: spacing.md }]}>
+          <View style={[styles.warningBanner, { backgroundColor: colors.amberSoft }]}>
+            <Info size={16} color={colors.amber} />
+            <Text style={[typography.caption, { color: colors.amber, marginLeft: spacing.sm }]}>
+              Session clôturée : utilisez un ajustement de correction
+            </Text>
+          </View>
+        </View>
+      )}
+
       <CancelTransactionModal
         isVisible={showCancelSheet}
         onClose={() => setShowCancelSheet(false)}
         onConfirm={handleConfirmCancel}
         isLoading={cancelTransaction.isPending}
         transactionAmount={transaction.montant}
+      />
+
+      <ModifierTransactionBottomSheet
+        transaction={transaction}
+        visible={showModifySheet}
+        onClose={() => setShowModifySheet(false)}
+        onSuccess={handleModifySuccess}
       />
     </View>
   );
@@ -531,6 +561,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     marginBottom: 16,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    padding: 12,
   },
   buttonContainer: {
     position: 'absolute',
