@@ -70,9 +70,6 @@ export function CNIBCameraScreen({
   }, [hasPermission, requestPermission]);
 
   const handleCapture = async () => {
-    // TEMP-DEBUG-CNIB: Log entry
-    console.log('[TEMP-DEBUG-CNIB] handleCapture ENTER:', { cameraRef: !!cameraRef.current, isCapturing, isCameraReady });
-
     if (!cameraRef.current || isCapturing || !isCameraReady) return;
 
     setIsCapturing(true);

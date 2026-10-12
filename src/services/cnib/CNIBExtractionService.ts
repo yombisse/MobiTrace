@@ -24,12 +24,6 @@ async function extractFromSide(
     // Determine orientation and get OCR lines
     const { lines } = await determineOrientation(uri);
 
-    // TEMP-DEBUG-CNIB: Log OCR lines
-    console.log('[TEMP-DEBUG-CNIB] OCR lines:');
-    lines.forEach((line, i) => {
-      console.log(`[TEMP-DEBUG-CNIB] L${i} | ${line.text} | top=${line.frame.top} left=${line.frame.left}`);
-    });
-
     // Detect card type from header (first few lines)
     let cardType: 'CNIB' | 'CIB-AES' | null = null;
     for (let i = 0; i < Math.min(5, lines.length); i++) {
@@ -48,23 +42,6 @@ async function extractFromSide(
     const rawNom = nomResult.value;
     const rawPrenoms = prenomsResult.value;
     const rawDateNaissance = dateNaissanceResult.value;
-
-    // TEMP-DEBUG-CNIB: Log regex extraction strategy
-    console.log('[TEMP-DEBUG-CNIB] Regex extraction NOM:', {
-      strategy: nomResult.strategy,
-      regex: 'REGEX_NOM',
-      raw: rawNom,
-    });
-    console.log('[TEMP-DEBUG-CNIB] Regex extraction PRENOMS:', {
-      strategy: prenomsResult.strategy,
-      regex: 'REGEX_PRENOMS',
-      raw: rawPrenoms,
-    });
-    console.log('[TEMP-DEBUG-CNIB] Regex extraction DATE_NAISSANCE:', {
-      strategy: dateNaissanceResult.strategy,
-      regex: dateNaissanceResult.strategy === 'regex-repli' ? 'REGEX_DATE_NAISSANCE_REPLI' : 'REGEX_DATE_NAISSANCE_LIBELLE',
-      raw: rawDateNaissance,
-    });
 
     // Extract other fields using label matching (OLD METHOD - distance)
     const rawDateDelivrance = extractValueByLabel(lines, 'DELIVREE');
@@ -143,20 +120,6 @@ async function extractFromSide(
       }
     }
 
-    // TEMP-DEBUG-CNIB: Log cleaned values and status
-    console.log('[TEMP-DEBUG-CNIB] Regex extraction NOM cleaned:', {
-      cleaned: nom,
-      status: nomStatus,
-    });
-    console.log('[TEMP-DEBUG-CNIB] Regex extraction PRENOMS cleaned:', {
-      cleaned: prenoms,
-      status: prenomsStatus,
-    });
-    console.log('[TEMP-DEBUG-CNIB] Regex extraction DATE_NAISSANCE cleaned:', {
-      cleaned: dateNaissance,
-      status: dateNaissanceStatus,
-    });
-
     // Derive nationality for CNIB
     let nationalite: string | null = null;
     let nationaliteStatus: FieldStatus = 'missing';
@@ -230,24 +193,32 @@ export async function extractFromCard({
   rectoUri,
   versoUri,
 }: {
-  rectoUri: string;
+  rectoUri?: string;
   versoUri?: string;
 }): Promise<CNIBExtractionResult> {
-  if (!rectoUri) {
-    throw new ExtractionError('Recto URI is required');
+  if (!rectoUri && !versoUri) {
+    throw new ExtractionError('At least one URI (recto or verso) is required');
   }
 
   try {
-    // Extract from recto
-    const rectoResult = await extractFromSide(rectoUri, 'recto');
+    // Extract from recto if provided
+    if (rectoUri && !versoUri) {
+      return await extractFromSide(rectoUri, 'recto');
+    }
 
-    // If verso is provided, extract and merge
-    if (versoUri) {
+    // Extract from verso only if provided
+    if (versoUri && !rectoUri) {
+      return await extractFromSide(versoUri, 'verso');
+    }
+
+    // If both are provided, extract and merge
+    if (rectoUri && versoUri) {
+      const rectoResult = await extractFromSide(rectoUri, 'recto');
       const versoResult = await extractFromSide(versoUri, 'verso');
       return mergeExtractions(rectoResult, versoResult);
     }
 
-    return rectoResult;
+    throw new ExtractionError('Invalid extraction parameters');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new ExtractionError('OCR extraction failed', message);

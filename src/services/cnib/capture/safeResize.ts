@@ -22,25 +22,17 @@ export async function safeResizeImage(
     onlyScaleDown?: boolean;
   }
 ): Promise<string> {
-  // TEMP-DEBUG-CNIB: Log entry
-  console.log('[TEMP-DEBUG-CNIB] safeResizeImage ENTER:', { uri, width, height, format, quality, rotation });
-
   try {
     // Validate parameters
     if (!uri || typeof uri !== 'string') {
-      console.warn('[safeResizeImage] Invalid URI, returning original');
       return uri;
     }
 
     const validWidth = isFinite(width) && width > 0 ? width : DEFAULT_WIDTH;
     const validHeight = isFinite(height) && height > 0 ? height : DEFAULT_HEIGHT;
 
-    // TEMP-DEBUG-CNIB: Log before native call
-    console.log('[TEMP-DEBUG-CNIB] safeResizeImage BEFORE NATIVE:', { uri, validWidth, validHeight });
-
     // If width and height are 0 (keep original), skip resize
     if (width === 0 && height === 0) {
-      console.log('[TEMP-DEBUG-CNIB] safeResizeImage SKIP (0x0)');
       return uri;
     }
 
@@ -58,8 +50,6 @@ export async function safeResizeImage(
 
     return result.uri;
   } catch (error) {
-    // TEMP-DEBUG-CNIB: Log error
-    console.error('[TEMP-DEBUG-CNIB] safeResizeImage ERROR:', error);
     return uri;
   }
 }

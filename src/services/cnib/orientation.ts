@@ -25,9 +25,6 @@ function countExpectedLabels(lines: OCRLine[]): number {
 export async function determineOrientation(
   uri: string
 ): Promise<{ lines: OCRLine[]; rotation: number }> {
-  // TEMP-DEBUG-CNIB: Log entry
-  console.log('[TEMP-DEBUG-CNIB] determineOrientation ENTER:', { uri });
-
   const rotations = [0, 90, 180, 270];
   let bestResult: { lines: OCRLine[]; rotation: number; count: number } = {
     lines: [],

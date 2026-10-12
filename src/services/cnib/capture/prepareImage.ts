@@ -5,9 +5,6 @@ const MAX_LONG_SIDE = 2000;
 const QUALITY = 85;
 
 export async function prepareForOcr(uri: string): Promise<string> {
-  // TEMP-DEBUG-CNIB: Log entry
-  console.log('[TEMP-DEBUG-CNIB] prepareForOcr ENTER:', { uri });
-
   try {
     // Get original dimensions
     const dimensions = await new Promise<{ width: number; height: number }>(
@@ -23,9 +20,6 @@ export async function prepareForOcr(uri: string): Promise<string> {
     const { width, height } = dimensions;
     const maxDimension = Math.max(width, height);
 
-    // TEMP-DEBUG-CNIB: Log dimensions before resize
-    console.log('[TEMP-DEBUG-CNIB] prepareForOcr BEFORE RESIZE:', { width, height, maxDimension });
-
     // Guard against invalid dimensions
     if (!isFinite(maxDimension) || maxDimension <= 0) {
       console.warn('[prepareForOcr] Invalid image dimensions, using original URI');
@@ -34,7 +28,6 @@ export async function prepareForOcr(uri: string): Promise<string> {
 
     // If already small enough, return original
     if (maxDimension <= MAX_LONG_SIDE) {
-      console.log('[TEMP-DEBUG-CNIB] prepareForOcr SKIP (already small)');
       return uri;
     }
 
@@ -64,9 +57,6 @@ export async function prepareForOcr(uri: string): Promise<string> {
         onlyScaleDown: true,
       }
     );
-
-    // TEMP-DEBUG-CNIB: Log dimensions after resize
-    console.log('[TEMP-DEBUG-CNIB] prepareForOcr AFTER RESIZE:', { result, targetWidth, targetHeight });
 
     return result;
   } catch (error) {
