@@ -17,6 +17,12 @@ export interface PaginationMeta {
   per_page: number;
   total: number;
   last_page: number;
+  summary?: {
+    count: number;
+    total: number | string;
+    total_depots: number | string;
+    total_retraits: number | string;
+  };
 }
 
 // Auth Types
@@ -152,8 +158,6 @@ export interface CreateTransactionRequest {
   numero_piece?: string | null;
   date_delivrance_piece?: string | null;
   date_expiration_piece?: string | null;
-  cni_recto?: string | null;
-  cni_verso?: string | null;
   reseau_id: string;
   type_operation: TransactionType;
   montant: number;

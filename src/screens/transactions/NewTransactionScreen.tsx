@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, ScrollView, StyleSheet, Text, Pressable, ActivityIndicator, Animated, Alert, Image } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { SegmentedToggle } from '../../components/ui/SegmentedToggle';
@@ -15,12 +15,11 @@ import { useMesReseaux } from '../../hooks/useReseaux';
 import { useCaisseSession } from '../../hooks/useCaisseSession';
 import { useCardScan } from '../../hooks/useCardScan';
 import { Client, Reseau } from '../../api/types';
-import { Phone, User, Calendar, CreditCard, Hash, CalendarCheck, Clock, ChevronDown, ChevronUp, Camera, X } from 'lucide-react-native';
+import { Smartphone, User, Calendar, CreditCard, Hash, CalendarCheck, Clock, ChevronDown, ChevronUp, Camera, X } from 'lucide-react-native';
 import { PHONE_MASK, DATE_MASK } from '../../constants/masks';
 import dayjs from 'dayjs';
 import apiClient from '../../api/client';
 import { CNIBExtractionResult, FieldStatus } from '../../services/cnib/types';
-import { mergeExtractions } from '../../services/cnib/merge';
 
 // Constante pour le seuil de confirmation simple
 export const SEUIL_CONFIRMATION_SIMPLE = 2000;
@@ -117,6 +116,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   const [extractionResult, setExtractionResult] = useState<CNIBExtractionResult | null>(null);
   const [fieldStatus, setFieldStatus] = useState<Record<string, FieldStatus>>({});
   const [modifiedFields, setModifiedFields] = useState<Set<string>>(new Set());
+  const analysisInProgress = useRef(false);
   const cardScan = useCardScan();
 
   // Convert ISO date (YYYY-MM-DD) to DD/MM/YYYY format
@@ -195,16 +195,69 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     setFieldStatus((prev) => ({ ...prev, ...newStatus }));
   };
 
-  const handleScanRecto = async () => {
-    if (!rectoUri) return;
-    const result = await cardScan.processImage(rectoUri);
-    if (result) {
+  const storeCapture = (face: 'recto' | 'verso', uri: string) => {
+    if (face === 'recto') {
+      setRectoUri(uri);
+    } else {
+      setVersoUri(uri);
+    }
+    setExtractionResult(null);
+    setFieldStatus({});
+    setCameraVisible(false);
+  };
+
+  const openCapture = async (face: 'recto' | 'verso') => {
+    const openClassicCamera = () => {
+      setCameraFace(face);
+      setCameraVisible(true);
+    };
+
+    try {
+      const result = await scanWithDocumentScanner();
+      if (result.cancelled) {
+        return;
+      }
+      if (result.error) {
+        Alert.alert(
+          'Erreur du scanner',
+          result.error,
+          [
+            { text: 'Caméra classique', onPress: openClassicCamera },
+            { text: 'Annuler', style: 'cancel' },
+          ]
+        );
+        return;
+      }
+      if (result.uri) {
+        storeCapture(face, result.uri);
+      }
+    } catch {
+      Alert.alert(
+        'Erreur',
+        'Le scanner de document n\'est pas disponible. Utilisation de la caméra classique.',
+        [{ text: 'OK', onPress: openClassicCamera }]
+      );
+    }
+  };
+
+  const handleAnalyseCard = async () => {
+    if (!rectoUri || analysisInProgress.current) return;
+
+    analysisInProgress.current = true;
+    try {
+      const result = await cardScan.processCard({
+        rectoUri,
+        versoUri: versoUri || undefined,
+      });
+      if (!result) return;
+
       setExtractionResult(result);
 
       const newStatus: Record<string, FieldStatus> = {
         nom: result.nom.status,
         prenoms: result.prenoms.status,
         dateNaissance: result.dateNaissance.status,
+        nationalite: result.nationalite.status,
         numeroPiece: result.numeroPiece.status,
         dateDelivrancePiece: result.dateDelivrance.status,
         dateExpirationPiece: result.dateExpiration.status,
@@ -226,125 +279,16 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
 
       Alert.alert(
         'Analyse terminée',
-        'Les données du recto ont été extraites. Vous pouvez capturer le verso pour compléter.',
+        'Analyse terminée. Vérifiez les informations pré-remplies.',
         [{ text: 'OK' }]
       );
+    } finally {
+      analysisInProgress.current = false;
     }
   };
 
-  const handleScanVerso = async () => {
-    if (!versoUri) return;
-    const result = await cardScan.processImage(versoUri);
-    if (result) {
-      // Merge with existing extraction
-      const merged = extractionResult ? mergeExtractions(extractionResult, result) : result;
-      setExtractionResult(merged);
-
-      const newStatus: Record<string, FieldStatus> = {
-        nom: merged.nom.status,
-        prenoms: merged.prenoms.status,
-        dateNaissance: merged.dateNaissance.status,
-        numeroPiece: merged.numeroPiece.status,
-        dateDelivrancePiece: merged.dateDelivrance.status,
-        dateExpirationPiece: merged.dateExpiration.status,
-      };
-
-      updateClientData(
-        {
-          nom: merged.nom.value || '',
-          prenoms: merged.prenoms.value || '',
-          dateNaissance: isoToDisplayDate(merged.dateNaissance.value),
-          typePiece: merged.typePiece || '',
-          numeroPiece: merged.numeroPiece.value || '',
-          dateDelivrancePiece: isoToDisplayDate(merged.dateDelivrance.value),
-          dateExpirationPiece: isoToDisplayDate(merged.dateExpiration.value),
-          nationalite: merged.nationalite.value || clientData.nationalite || '',
-        },
-        newStatus
-      );
-
-      Alert.alert(
-        'Analyse terminée',
-        'Les données ont été fusionnées avec le recto.',
-        [{ text: 'OK' }]
-      );
-    }
-  };
-
-  const handleCameraCapture = (uri: string) => {
-    if (cameraFace === 'recto') {
-      setRectoUri(uri);
-      // Trigger OCR after capture
-      handleScanRecto();
-    } else {
-      setVersoUri(uri);
-      // Trigger OCR after capture
-      handleScanVerso();
-    }
-    setCameraVisible(false);
-  };
-
-  const handleOpenCameraRecto = async () => {
-    setCameraFace('recto');
-    // Try document scanner first
-    try {
-      const result = await scanWithDocumentScanner();
-      if (result.cancelled) {
-        return;
-      }
-      if (result.error) {
-        Alert.alert(
-          'Erreur du scanner',
-          result.error,
-          [
-            { text: 'Caméra classique', onPress: () => setCameraVisible(true) },
-            { text: 'Annuler', style: 'cancel' },
-          ]
-        );
-        return;
-      }
-      if (result.uri) {
-        handleCameraCapture(result.uri);
-      }
-    } catch (error) {
-      Alert.alert(
-        'Erreur',
-        'Le scanner de document n\'est pas disponible. Utilisation de la caméra classique.',
-        [{ text: 'OK', onPress: () => setCameraVisible(true) }]
-      );
-    }
-  };
-
-  const handleOpenCameraVerso = async () => {
-    setCameraFace('verso');
-    // Try document scanner first
-    try {
-      const result = await scanWithDocumentScanner();
-      if (result.cancelled) {
-        return;
-      }
-      if (result.error) {
-        Alert.alert(
-          'Erreur du scanner',
-          result.error,
-          [
-            { text: 'Caméra classique', onPress: () => setCameraVisible(true) },
-            { text: 'Annuler', style: 'cancel' },
-          ]
-        );
-        return;
-      }
-      if (result.uri) {
-        handleCameraCapture(result.uri);
-      }
-    } catch (error) {
-      Alert.alert(
-        'Erreur',
-        'Le scanner de document n\'est pas disponible. Utilisation de la caméra classique.',
-        [{ text: 'OK', onPress: () => setCameraVisible(true) }]
-      );
-    }
-  };
+  const handleOpenCameraRecto = () => openCapture('recto');
+  const handleOpenCameraVerso = () => openCapture('verso');
 
   // Track when user manually modifies a field
   const handleFieldChange = (field: string, value: string) => {
@@ -537,8 +481,6 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
         numero_piece: clientData.numeroPiece || undefined,
         date_delivrance_piece: displayDateToApi(clientData.dateDelivrancePiece),
         date_expiration_piece: displayDateToApi(clientData.dateExpirationPiece),
-        cni_recto: rectoUri || undefined,
-        cni_verso: versoUri || undefined,
       });
 
       Alert.alert('Succès', 'Transaction réussie !');
@@ -557,11 +499,15 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
+  const returnToTransactionsList = () => {
+    navigation.dispatch(StackActions.popTo('TransactionsList'));
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <AppHeader
         title="Nouvelle Transaction"
-        onBack={() => navigation.goBack()}
+        onBack={returnToTransactionsList}
       />
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Toggle Dépôt/Retrait */}
@@ -587,7 +533,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
           <TextField
             label="Numéro de téléphone"
             placeholder="+226 XXX XXX XXX"
-            icon={<Phone />}
+            icon={<Smartphone />}
             mask={PHONE_MASK}
             keyboardType="numeric"
             value={telephone}
@@ -685,9 +631,8 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                   onPress={handleOpenCameraVerso}
                   onClear={() => {
                     setVersoUri(null);
-                    if (extractionResult) {
-                      setExtractionResult(extractionResult);
-                    }
+                    setExtractionResult(null);
+                    setFieldStatus({});
                   }}
                 />
               </View>
@@ -698,13 +643,18 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                 </Text>
               )}
 
-              {(rectoUri || versoUri) && cardScan.state !== 'analysing' && (
+              {!rectoUri && versoUri && (
+                <Text style={[typography.caption, { color: colors.inkSoft, textAlign: 'center', marginTop: 8 }]}>
+                  Scannez d'abord le recto
+                </Text>
+              )}
+
+              {rectoUri && (
                 <Button
                   variant="primary"
-                  label="Analyser la pièce"
-                  onPress={() => {
-                    if (rectoUri) handleScanRecto();
-                  }}
+                  label="Lancer l'analyse"
+                  onPress={handleAnalyseCard}
+                  disabled={cardScan.state === 'analysing'}
                   style={{ marginTop: 8 }}
                 />
               )}
@@ -843,7 +793,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       <CNIBCameraScreen
         isVisible={cameraVisible}
         onClose={() => setCameraVisible(false)}
-        onCapture={handleCameraCapture}
+        onCapture={(uri, face) => storeCapture(face, uri)}
         face={cameraFace}
       />
     </View>

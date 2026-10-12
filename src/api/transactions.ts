@@ -13,8 +13,6 @@ export interface CreateTransactionPayload {
   numero_piece?: string;
   date_delivrance_piece?: string;
   date_expiration_piece?: string;
-  cni_recto?: string;
-  cni_verso?: string;
   reseau_id: string;
   type_operation: 'depot' | 'retrait';
   montant: number;
