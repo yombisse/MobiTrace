@@ -2,9 +2,7 @@ import axios from 'axios';
 import * as Keychain from 'react-native-keychain';
 
 const API_BASE_URL = 'https://mobitrace-api.onrender.com/api/v1';
-//
-//  const API_BASE_URL= 'https://mobitraceapibyfandie.dockhosting.dev/api/v1';
-// const API_BASE_URL = 'https://headscarf-spotless-onto.ngrok-free.dev/api/v1';
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
