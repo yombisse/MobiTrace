@@ -16,6 +16,7 @@ import { X, Check, RotateCw } from 'lucide-react-native';
 import ImageEditor from '@react-native-community/image-editor';
 import { computeCropRect } from '../../services/cnib/capture/cropToGuideFrame';
 import { safeResizeImage } from '../../services/cnib/capture/safeResize';
+import { deleteCnibFile } from '../../utils/cnibFiles';
 
 const { width, height } = Dimensions.get('window');
 
@@ -27,7 +28,7 @@ const CARD_HEIGHT = CARD_WIDTH / ID1_RATIO;
 interface CNIBCameraScreenProps {
   isVisible: boolean;
   onClose: () => void;
-  onCapture: (uri: string) => void;
+  onCapture: (uri: string, face: 'recto' | 'verso') => void;
   face: 'recto' | 'verso';
 }
 
@@ -100,6 +101,12 @@ export function CNIBCameraScreen({
     if (capturedUri && !croppedUri) {
       processImage(capturedUri);
     }
+
+    // Cleanup on unmount
+    return () => {
+      deleteCnibFile(capturedUri);
+      deleteCnibFile(croppedUri);
+    };
   }, [capturedUri, croppedUri]);
 
   const processImage = async (uri: string) => {
@@ -160,8 +167,9 @@ export function CNIBCameraScreen({
         }
       );
 
-      // Clean up temporary cropped file
-      // Note: The resized file is in cache, will be cleaned up by system or manually if needed
+      // Clean up temporary cropped file and original capture
+      deleteCnibFile(croppedResult.uri);
+      deleteCnibFile(uri);
 
       setCroppedUri(resizedUri);
       setIsProcessing(false);
@@ -175,7 +183,9 @@ export function CNIBCameraScreen({
     }
   };
 
-  const handleRetake = () => {
+  const handleRetake = async () => {
+    await deleteCnibFile(capturedUri);
+    await deleteCnibFile(croppedUri);
     setCapturedUri(null);
     setCroppedUri(null);
     setIsCapturing(false);
@@ -183,7 +193,7 @@ export function CNIBCameraScreen({
 
   const handleValidate = () => {
     if (croppedUri) {
-      onCapture(croppedUri);
+      onCapture(croppedUri, face);
       handleClose();
     }
   };

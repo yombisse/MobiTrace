@@ -5,7 +5,8 @@
  * @format
  */
 
-import { StatusBar, useColorScheme, View } from 'react-native';
+import { StatusBar, useColorScheme } from 'react-native';
+import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import {
   SafeAreaProvider,
@@ -15,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from './src/theme';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+import { purgeCnibCache } from './src/utils/cnibFiles';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,6 +30,11 @@ const queryClient = new QueryClient({
 function App() {
   const isDarkMode = useColorScheme() === 'dark';
 
+  // Purge CNIB cache on app startup
+  useEffect(() => {
+    purgeCnibCache();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <BottomSheetModalProvider>
@@ -35,7 +42,10 @@ function App() {
           <ThemeProvider>
             <SafeAreaProvider>
               <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-                <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+                <StatusBar
+                  barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+                  backgroundColor={isDarkMode ? '#000000' : '#FFFFFF'}
+                />
                 <RootNavigator />
               </SafeAreaView>
             </SafeAreaProvider>

@@ -20,6 +20,7 @@ import { PHONE_MASK, DATE_MASK } from '../../constants/masks';
 import dayjs from 'dayjs';
 import apiClient from '../../api/client';
 import { CNIBExtractionResult, FieldStatus } from '../../services/cnib/types';
+import { deleteCnibFile } from '../../utils/cnibFiles';
 
 // Constante pour le seuil de confirmation simple
 export const SEUIL_CONFIRMATION_SIMPLE = 2000;
@@ -195,10 +196,13 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     setFieldStatus((prev) => ({ ...prev, ...newStatus }));
   };
 
-  const storeCapture = (face: 'recto' | 'verso', uri: string) => {
+  const storeCapture = async (face: 'recto' | 'verso', uri: string) => {
+    // Delete old file before setting new one
     if (face === 'recto') {
+      await deleteCnibFile(rectoUri);
       setRectoUri(uri);
     } else {
+      await deleteCnibFile(versoUri);
       setVersoUri(uri);
     }
     setExtractionResult(null);
@@ -215,6 +219,12 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     try {
       const result = await scanWithDocumentScanner();
       if (result.cancelled) {
+        // Delete any existing file for this face
+        if (face === 'recto') {
+          await deleteCnibFile(rectoUri);
+        } else {
+          await deleteCnibFile(versoUri);
+        }
         return;
       }
       if (result.error) {
@@ -229,7 +239,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
         return;
       }
       if (result.uri) {
-        storeCapture(face, result.uri);
+        await storeCapture(face, result.uri);
       }
     } catch {
       Alert.alert(
@@ -284,6 +294,9 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       );
     } finally {
       analysisInProgress.current = false;
+      // Delete CNIB files after extraction (success or failure)
+      await deleteCnibFile(rectoUri);
+      await deleteCnibFile(versoUri);
     }
   };
 
@@ -338,7 +351,16 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       useNativeDriver: false,
     }).start();
   }, [isIdentityExpanded]);
-  
+
+  // Cleanup CNIB files on unmount
+  useEffect(() => {
+    return () => {
+      // Delete CNIB files when leaving the screen
+      deleteCnibFile(rectoUri);
+      deleteCnibFile(versoUri);
+    };
+  }, [rectoUri, versoUri]);
+
   // Lookup client avec debounce
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -490,6 +512,9 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
       Alert.alert('Erreur', 'Erreur lors de la transaction');
     } finally {
       setIsSubmitting(false);
+      // Delete CNIB files after transaction submission
+      await deleteCnibFile(rectoUri);
+      await deleteCnibFile(versoUri);
     }
   };
   
@@ -618,7 +643,8 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                   label="CNI Recto"
                   uri={rectoUri}
                   onPress={handleOpenCameraRecto}
-                  onClear={() => {
+                  onClear={async () => {
+                    await deleteCnibFile(rectoUri);
                     setRectoUri(null);
                     setExtractionResult(null);
                     setFieldStatus({});
@@ -629,7 +655,8 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                   label="CNI Verso"
                   uri={versoUri}
                   onPress={handleOpenCameraVerso}
-                  onClear={() => {
+                  onClear={async () => {
+                    await deleteCnibFile(versoUri);
                     setVersoUri(null);
                     setExtractionResult(null);
                     setFieldStatus({});

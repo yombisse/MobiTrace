@@ -1,4 +1,5 @@
 import { launchScanner, ScanResult } from '@dariyd/react-native-document-scanner';
+import { deleteCnibFile } from '../../../utils/cnibFiles';
 
 export interface ScanDocumentResult {
   uri: string;
