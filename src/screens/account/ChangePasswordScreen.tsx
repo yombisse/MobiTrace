@@ -13,6 +13,7 @@ import { AppHeader } from '../../components/layout/AppHeader';
 import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import AuthService from '../../services/AuthService';
+import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
 
 interface FormData {
   current_password: string;
@@ -43,13 +44,14 @@ export function ChangePasswordScreen() {
   const passwordConfirmation = watch('password_confirmation');
 
   const onSubmit = async (data: FormData) => {
-    if (data.password !== data.password_confirmation) {
-      Alert.alert('Erreur', 'Les mots de passe ne correspondent pas');
+    const passwordValidation = validatePassword(data.password);
+    if (!passwordValidation.isValid) {
+      Alert.alert('Erreur', passwordValidation.message || 'Mot de passe invalide');
       return;
     }
 
-    if (data.password.length < 8) {
-      Alert.alert('Erreur', 'Le mot de passe doit contenir au moins 8 caractères');
+    if (data.password !== data.password_confirmation) {
+      Alert.alert('Erreur', 'Les mots de passe ne correspondent pas');
       return;
     }
 
@@ -72,7 +74,6 @@ export function ChangePasswordScreen() {
         ]
       );
     } catch (error: any) {
-      console.error('Error changing password:', error);
       if (error.response?.status === 422 && error.response?.data?.errors) {
         const apiErrors = error.response.data.errors;
         const errorMessage = Object.values(apiErrors).flat().join('\n');
@@ -101,7 +102,7 @@ export function ChangePasswordScreen() {
       >
         <View style={[styles.infoCard, { backgroundColor: colors.surface }]}>
           <Text style={[typography.h2, { color: colors.ink, fontWeight: '700', marginBottom: spacing.md }]}>
-            Sécurité & PIN
+            Sécurité & Mot de passe
           </Text>
 
           <Controller
@@ -126,19 +127,22 @@ export function ChangePasswordScreen() {
           <Controller
             name="password"
             control={control}
-            rules={{ 
+            rules={{
               required: 'Le nouveau mot de passe est requis',
-              minLength: { value: 8, message: 'Le mot de passe doit contenir au moins 8 caractères' }
+              validate: (value) => {
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
+              },
             }}
             render={({ field }) => (
               <View style={styles.fieldContainer}>
                 <TextField
                   label="Nouveau mot de passe"
-                  placeholder="Minimum 8 caractères"
+                  placeholder="Minimum 6 caractères"
                   value={field.value}
                   onChangeText={field.onChange}
                   secure
-                  helperText={errors.password?.message}
+                  helperText={errors.password?.message || PASSWORD_EXAMPLE}
                   helperVariant={errors.password ? 'danger' : 'neutral'}
                 />
               </View>
@@ -148,9 +152,15 @@ export function ChangePasswordScreen() {
           <Controller
             name="password_confirmation"
             control={control}
-            rules={{ 
+            rules={{
               required: 'La confirmation du mot de passe est requise',
-              validate: (value) => value === password || 'Les mots de passe ne correspondent pas'
+              validate: (value) => {
+                if (value !== password) {
+                  return 'Les mots de passe ne correspondent pas';
+                }
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
+              },
             }}
             render={({ field }) => (
               <View style={styles.fieldContainer}>

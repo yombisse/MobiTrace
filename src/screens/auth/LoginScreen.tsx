@@ -8,6 +8,7 @@ import { AuthService } from '../../services';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Phone, Key, ArrowRight, Info } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
+import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
 
 // Convert User to Agent
 const userToAgent = (user: any) => ({
@@ -49,7 +50,8 @@ export function LoginScreen() {
 
   const isFormValid = () => {
     const hasTelephone = telephone.replace(/\D/g, '').length >= 8;
-    const hasPassword = password.length >= 6;
+    const passwordValidation = validatePassword(password);
+    const hasPassword = passwordValidation.isValid;
     return hasTelephone && hasPassword && !errors.telephone && !errors.password;
   };
 
@@ -161,12 +163,12 @@ export function LoginScreen() {
             keyboardType="default"
             rules={{
               required: 'Le mot de passe est requis',
-              minLength: {
-                value: 6,
-                message: 'Le mot de passe doit contenir au moins 6 caractères',
+              validate: (value) => {
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
               },
             }}
-            helperText={errors.password?.message}
+            helperText={errors.password?.message || PASSWORD_EXAMPLE}
             helperVariant={errors.password ? 'danger' : 'neutral'}
           />
 

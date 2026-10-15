@@ -8,6 +8,7 @@ import { AuthService } from '../../services';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Phone, Key, Mail, User, ArrowLeft, CheckCircle, Info } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
+import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
 
 interface RegisterFormData {
   name: string;
@@ -49,7 +50,8 @@ export function RegisterScreen() {
     const emailValue = watch('email');
     // Email facultatif : si rempli, doit être valide
     const hasValidEmail = !emailValue || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue);
-    const hasPassword = password.length >= 6;
+    const passwordValidation = validatePassword(password);
+    const hasPassword = passwordValidation.isValid;
     const hasConfirmPassword = password_confirmation.length >= 6;
     const passwordsMatch = password === password_confirmation && password.length > 0;
 
@@ -233,12 +235,12 @@ export function RegisterScreen() {
             keyboardType="default"
             rules={{
               required: 'Le mot de passe est requis',
-              minLength: {
-                value: 6,
-                message: 'Le mot de passe doit contenir au moins 6 caractères',
+              validate: (value) => {
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
               },
             }}
-            helperText={errors.password?.message}
+            helperText={errors.password?.message || PASSWORD_EXAMPLE}
             helperVariant={errors.password ? 'danger' : 'neutral'}
           />
 
@@ -253,11 +255,13 @@ export function RegisterScreen() {
             keyboardType="default"
             rules={{
               required: 'La confirmation du mot de passe est requise',
-              minLength: {
-                value: 6,
-                message: 'Le mot de passe doit contenir au moins 6 caractères',
+              validate: (value) => {
+                if (value !== password) {
+                  return 'Les mots de passe ne correspondent pas';
+                }
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
               },
-              validate: (value) => value === password || 'Les mots de passe ne correspondent pas',
             }}
             helperText={errors.password_confirmation?.message}
             helperVariant={errors.password_confirmation ? 'danger' : 'neutral'}

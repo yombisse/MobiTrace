@@ -6,6 +6,7 @@ import { useTheme } from '../../theme';
 import { TextField, Button, Banner } from '../../components/ui';
 import { AuthService } from '../../services';
 import { Mail, Key, ArrowLeft, CheckCircle } from 'lucide-react-native';
+import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
 
 interface ResetPasswordFormData {
   email: string;
@@ -47,10 +48,11 @@ export function ResetPasswordScreen() {
   const isFormValid = () => {
     const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(control._formValues.email);
     const hasCode = control._formValues.code.length === 6 && /^\d+$/.test(control._formValues.code);
-    const hasPassword = password.length >= 8;
-    const hasConfirmPassword = password_confirmation.length >= 8;
+    const passwordValidation = validatePassword(password);
+    const hasPassword = passwordValidation.isValid;
+    const hasConfirmPassword = password_confirmation.length >= 6;
     const passwordsMatch = password === password_confirmation && password.length > 0;
-    
+
     return (
       hasEmail &&
       hasCode &&
@@ -213,18 +215,18 @@ export function ResetPasswordScreen() {
             name="password"
             control={control as any}
             label="Nouveau mot de passe"
-            placeholder="Min. 8 caractères"
+            placeholder="Min. 6 caractères"
             icon={<Key size={20} color={colors.inkSoft} />}
             secure
             keyboardType="default"
             rules={{
               required: 'Le mot de passe est requis',
-              minLength: {
-                value: 8,
-                message: 'Le mot de passe doit contenir au moins 8 caractères',
+              validate: (value) => {
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
               },
             }}
-            helperText={errors.password?.message}
+            helperText={errors.password?.message || PASSWORD_EXAMPLE}
             helperVariant={errors.password ? 'danger' : 'neutral'}
           />
 
@@ -238,7 +240,13 @@ export function ResetPasswordScreen() {
             keyboardType="default"
             rules={{
               required: 'La confirmation du mot de passe est requise',
-              validate: (value) => value === password || 'Les mots de passe ne correspondent pas',
+              validate: (value) => {
+                if (value !== password) {
+                  return 'Les mots de passe ne correspondent pas';
+                }
+                const validation = validatePassword(value);
+                return validation.isValid || validation.message;
+              },
             }}
             helperText={errors.password_confirmation?.message}
             helperVariant={errors.password_confirmation ? 'danger' : 'neutral'}
