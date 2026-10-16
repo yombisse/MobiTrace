@@ -1,5 +1,5 @@
 import apiClient from './client';
-import { Transaction, Client } from './types';
+import { Transaction } from './types';
 import * as Keychain from 'react-native-keychain';
 import RNFS from 'react-native-blob-util';
 
@@ -37,7 +37,7 @@ export interface CreateTransactionResponse {
 export interface ExportPdfParams {
   debut: string;
   fin: string;
-  reseau?: string;
+  reseau_id?: string;
 }
 
 export interface ExportPdfError {
@@ -64,7 +64,7 @@ export async function exportTransactionsPdf(params: ExportPdfParams): Promise<st
   const queryParams = new URLSearchParams({
     debut: params.debut,
     fin: params.fin,
-    ...(params.reseau && { reseau: params.reseau }),
+    ...(params.reseau_id && { reseau_id: params.reseau_id }),
   });
   const url = `${apiClient.defaults.baseURL}/transactions/export?${queryParams.toString()}`;
 
@@ -87,7 +87,7 @@ export async function exportTransactionsPdf(params: ExportPdfParams): Promise<st
     try {
       const errorBody = await result.json();
       errorMessage = errorBody?.message || 'Erreur inconnue';
-    } catch (parseError) {
+    } catch {
       // Si le corps n'est pas du JSON (ex: page HTML d'erreur), utiliser un message générique
       if (status === 404) {
         errorMessage = 'Service d\'export indisponible';

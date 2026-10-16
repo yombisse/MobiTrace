@@ -2,8 +2,7 @@ import apiClient from './client';
 import { Reseau, CreateReseauRequest, UpdateReseauRequest } from './types';
 
 export async function getReseaux(): Promise<Reseau[]> {
-  const response = await apiClient.get<{ data: Reseau[] }>('/reseaux');
-  console.log('Réseaux API response:', response.data);
+  const response = await apiClient.get<{ success: boolean; data: Reseau[] }>('/reseaux');
   return response.data.data;
 }
 

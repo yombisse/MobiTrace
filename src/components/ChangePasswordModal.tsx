@@ -4,7 +4,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { useTheme } from '../theme';
 import { TextField } from './ui/TextField';
 import { Button } from './ui/Button';
-import { XCircle } from 'lucide-react-native';
+import { Lock, XCircle } from 'lucide-react-native';
 import AuthService from '../services/AuthService';
 
 interface ChangePasswordModalProps {
@@ -130,6 +130,7 @@ export function ChangePasswordModal({ visible, onClose, onSuccess }: ChangePassw
                       placeholder="Entrez votre mot de passe actuel"
                       value={field.value}
                       onChangeText={field.onChange}
+                      icon={<Lock size={20} color={colors.inkSoft} />}
                       secure
                       helperText={errors.current_password?.message}
                       helperVariant={errors.current_password ? 'danger' : 'neutral'}
@@ -152,6 +153,7 @@ export function ChangePasswordModal({ visible, onClose, onSuccess }: ChangePassw
                       placeholder="Minimum 8 caractères"
                       value={field.value}
                       onChangeText={field.onChange}
+                      icon={<Lock size={20} color={colors.inkSoft} />}
                       secure
                       helperText={errors.password?.message}
                       helperVariant={errors.password ? 'danger' : 'neutral'}
@@ -174,6 +176,7 @@ export function ChangePasswordModal({ visible, onClose, onSuccess }: ChangePassw
                       placeholder="Répétez le nouveau mot de passe"
                       value={field.value}
                       onChangeText={field.onChange}
+                      icon={<Lock size={20} color={colors.inkSoft} />}
                       secure
                       helperText={errors.password_confirmation?.message}
                       helperVariant={errors.password_confirmation ? 'danger' : 'neutral'}

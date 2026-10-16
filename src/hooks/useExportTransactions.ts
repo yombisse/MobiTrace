@@ -8,7 +8,7 @@ export function useExportTransactions() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const exportPdf = async (params: { debut: string; fin: string; reseau?: string }) => {
+  const exportPdf = async (params: { debut: string; fin: string; reseau_id?: string }) => {
     if (loading) return; // Empêcher les doubles appuis
 
     setLoading(true);

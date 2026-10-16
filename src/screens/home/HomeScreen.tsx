@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, RefreshControl, Dimensions, Image } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, RefreshControl, Dimensions, Image, StatusBar } from 'react-native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
 import { OuvrirCaisseBottomSheet, CloturerCaisseBottomSheet, AjusterCaisseBottomSheet } from '../../components/modals';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
 import { useCaisseDashboard } from '../../hooks/useCaisseDashboard';
 import { useSessionStore } from '../../store/useSessionStore';
+import { useStatusBarStore } from '../../store/useStatusBarStore';
 import { Plus, ArrowUp, ArrowDown, Eye, EyeOff, Calendar, ChevronRight, CheckCircle, Circle, BarChart3, Wallet, XCircle } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
@@ -15,6 +16,8 @@ dayjs.locale('fr');
 
 export function HomeScreen() {
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const setStatusBar = useStatusBarStore((state) => state.setStatusBar);
   const { colors, spacing, radius, typography } = useTheme();
   const agent = useSessionStore((state) => state.agent);
   const { data: dashboardData, isLoading, refetch: refetchDashboard } = useDashboardSummary();
@@ -25,6 +28,11 @@ export function HomeScreen() {
   const [showOuvrirCaisse, setShowOuvrirCaisse] = useState(false);
   const [showCloturerCaisse, setShowCloturerCaisse] = useState(false);
   const [showAjusterCaisse, setShowAjusterCaisse] = useState(false);
+
+  React.useEffect(() => {
+    setStatusBar(isFocused ? '#0F6B4F' : null, isFocused ? 'light-content' : null);
+    return () => setStatusBar(null, null);
+  }, [isFocused, setStatusBar]);
 
   const screenWidth = Dimensions.get('window').width;
   const networkCardWidth = screenWidth * 0.78; // 78% de l'écran
@@ -313,7 +321,7 @@ export function HomeScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.transactionsCard}>
+        <View style={[styles.transactionsCard, { backgroundColor: colors.surface }]}>
           {recentTransactions.map((transaction, index) => {
             const isDepot = transaction.type_operation === 'depot';
             const clientName = transaction.client?.nom || transaction.client?.prenoms 
@@ -361,7 +369,9 @@ export function HomeScreen() {
                     </View>
                   </View>
                 </View>
-                {index < recentTransactions.length - 1 && <View style={styles.transactionDivider} />}
+                {index < recentTransactions.length - 1 && (
+                  <View style={[styles.transactionDivider, { backgroundColor: colors.line }]} />
+                )}
               </View>
             );
           })}
@@ -380,6 +390,7 @@ export function HomeScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {isFocused && <StatusBar barStyle="light-content" />}
       <ScrollView
         ref={scrollViewRef}
         contentContainerStyle={styles.scrollContent}
@@ -650,7 +661,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   transactionsCard: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
   },
@@ -680,7 +690,6 @@ const styles = StyleSheet.create({
   },
   transactionDivider: {
     height: 1,
-    backgroundColor: '#E5E7EB',
     marginVertical: 8,
   },
   emptyState: {
@@ -695,4 +704,3 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
-

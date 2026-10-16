@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 import { DatePicker } from './ui/DatePicker';
 import { Select } from './ui/Select';
 import { Button } from './ui/Button';
-import { Calendar, Download, FileText, Info, XCircle } from 'lucide-react-native';
+import { Calendar, FileText, Info, XCircle } from 'lucide-react-native';
 import { useReseaux } from '../hooks/useReseaux';
 import { useExportTransactions } from '../hooks/useExportTransactions';
 import { Pressable } from 'react-native';
@@ -64,7 +64,7 @@ export function ExportModal({ visible, onClose }: ExportModalProps) {
       await exportPdf({
         debut: debut || '',
         fin: fin || '',
-        reseau: reseau || undefined,
+        reseau_id: reseau || undefined,
       });
       Alert.alert('Succès', 'PDF exporté avec succès', [
         { text: 'OK', onPress: onClose }

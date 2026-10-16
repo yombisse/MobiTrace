@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, ScrollView, KeyboardAvoidingView, Platform, Image, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useForm } from 'react-hook-form';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { TextField, Button, Banner } from '../../components/ui';
 import { AuthService } from '../../services';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Phone, Key, Mail, User, ArrowLeft, CheckCircle, Info } from 'lucide-react-native';
+import { Smartphone, Lock, Mail, User, ArrowLeft, Info, Check } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
 import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
+import { useStatusBarStore } from '../../store/useStatusBarStore';
+import { openLegalNotice } from '../../utils/legal';
 
 interface RegisterFormData {
   name: string;
@@ -21,9 +23,12 @@ interface RegisterFormData {
 export function RegisterScreen() {
   const { colors, spacing, typography } = useTheme();
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const setStatusBar = useStatusBarStore((state) => state.setStatusBar);
   const setAgent = useSessionStore((state) => state.setAgent);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [acceptedLegalTerms, setAcceptedLegalTerms] = useState(false);
 
   const {
     control,
@@ -44,6 +49,11 @@ export function RegisterScreen() {
   const password = watch('password');
   const password_confirmation = watch('password_confirmation');
 
+  useEffect(() => {
+    setStatusBar(isFocused ? '#0F6B4F' : null, isFocused ? 'light-content' : null);
+    return () => setStatusBar(null, null);
+  }, [isFocused, setStatusBar]);
+
   const isFormValid = () => {
     const hasName = watch('name').length >= 2;
     const hasTelephone = watch('telephone').replace(/\D/g, '').length >= 8;
@@ -62,6 +72,7 @@ export function RegisterScreen() {
       hasPassword &&
       hasConfirmPassword &&
       passwordsMatch &&
+      acceptedLegalTerms &&
       !errors.name &&
       !errors.telephone &&
       !errors.email &&
@@ -71,6 +82,8 @@ export function RegisterScreen() {
   };
 
   const onSubmit = async (data: RegisterFormData) => {
+    if (!acceptedLegalTerms) return;
+
     setIsLoading(true);
     setError(null);
 
@@ -130,13 +143,13 @@ export function RegisterScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
-          backgroundColor: '#F6F7F4',
+          backgroundColor: colors.background,
           paddingBottom:60,
         }}
         keyboardShouldPersistTaps="handled"
       >
         {/* Bandeau de marque */}
-        <View style={styles.headerGradient}>
+        <View style={[styles.headerGradient, { backgroundColor: '#0F6B4F' }]}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.backButton}
@@ -160,15 +173,15 @@ export function RegisterScreen() {
         </View>
 
         {/* Zone de formulaire */}
-        <View style={styles.formContainer}>
-          <Text style={styles.formTitle}>Créer un compte</Text>
-          <Text style={styles.formSubtitle}>Rejoignez MobiTrace pour gérer vos transactions</Text>
+        <View style={[styles.formContainer, { backgroundColor: colors.background }]}>
+          <Text style={[styles.formTitle, { color: colors.ink }]}>Créer un compte</Text>
+          <Text style={[styles.formSubtitle, { color: colors.inkSoft }]}>Rejoignez MobiTrace pour gérer vos transactions</Text>
 
           {/* Bandeau d'erreur */}
           {error && (
-            <View style={styles.errorBanner}>
-              <Info size={20} color="#B3462C" />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={[styles.errorBanner, { backgroundColor: colors.brickSoft }]}>
+              <Info size={20} color={colors.brick} />
+              <Text style={[styles.errorText, { color: colors.brick }]}>{error}</Text>
             </View>
           )}
 
@@ -178,7 +191,7 @@ export function RegisterScreen() {
             control={control as any}
             label="Nom complet"
             placeholder="Entrez votre nom complet"
-            icon={<User size={20} color="#5C6B63" />}
+            icon={<User size={20} color={colors.inkSoft} />}
             rules={{
               required: 'Le nom est requis',
               minLength: {
@@ -196,7 +209,7 @@ export function RegisterScreen() {
             control={control as any}
             label="Numéro de téléphone"
             placeholder="+226 XXX XXX XXX"
-            icon={<Phone size={20} color="#5C6B63" />}
+            icon={<Smartphone size={20} color={colors.inkSoft} />}
             mask={PHONE_MASK}
             keyboardType="phone-pad"
             rules={{
@@ -212,7 +225,7 @@ export function RegisterScreen() {
             control={control as any}
             label="Email (facultatif)"
             placeholder="exemple@email.com"
-            icon={<Mail size={20} color="#5C6B63" />}
+            icon={<Mail size={20} color={colors.inkSoft} />}
             keyboardType="email-address"
             rules={{
               pattern: {
@@ -230,7 +243,7 @@ export function RegisterScreen() {
             control={control as any}
             label="Mot de passe"
             placeholder="Min. 6 caractères"
-            icon={<Key size={20} color="#5C6B63" />}
+            icon={<Lock size={20} color={colors.inkSoft} />}
             secure
             keyboardType="default"
             rules={{
@@ -250,7 +263,7 @@ export function RegisterScreen() {
             control={control as any}
             label="Confirmer le mot de passe"
             placeholder="Répétez le mot de passe"
-            icon={<CheckCircle size={20} color="#5C6B63" />}
+            icon={<Lock size={20} color={colors.inkSoft} />}
             secure
             keyboardType="default"
             rules={{
@@ -268,6 +281,35 @@ export function RegisterScreen() {
           />
 
           {/* Bouton inscription */}
+          <View style={styles.legalAcceptanceRow}>
+            <TouchableOpacity
+              onPress={() => setAcceptedLegalTerms((accepted) => !accepted)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: acceptedLegalTerms }}
+              accessibilityLabel="Accepter les conditions d’utilisation et la politique de confidentialité"
+              style={[
+                styles.checkbox,
+                {
+                  borderColor: acceptedLegalTerms ? colors.forest : colors.inkSoft,
+                  backgroundColor: acceptedLegalTerms ? colors.forest : colors.surface,
+                },
+              ]}
+            >
+              {acceptedLegalTerms && <Check size={16} color={colors.surface} />}
+            </TouchableOpacity>
+            <Text style={[styles.legalAcceptanceText, { color: colors.inkSoft }]}>
+              J’accepte les{' '}
+              <Text
+                onPress={openLegalNotice}
+                accessibilityRole="link"
+                style={[styles.legalLinkText, { color: colors.forest }]}
+              >
+                conditions d’utilisation et la politique de confidentialité
+              </Text>
+              .
+            </Text>
+          </View>
+
           <Button
             variant="primary"
             label="Créer mon compte"
@@ -280,7 +322,7 @@ export function RegisterScreen() {
           <View style={styles.loginContainer}>
             <Text style={styles.loginText}>Déjà un compte ?</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Login' as never)}>
-              <Text style={styles.loginLinkText}>Se connecter</Text>
+              <Text style={[styles.loginLinkText, { color: colors.forest }]}>Se connecter</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -380,6 +422,33 @@ const styles = StyleSheet.create({
   },
   loginContainer: {
     alignItems: 'center',
+  },
+  legalAcceptanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderWidth: 2,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  legalAcceptanceText: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 21,
+    fontFamily: 'Inter',
+  },
+  legalLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+    fontFamily: 'Inter',
   },
   loginText: {
     fontSize: 14,

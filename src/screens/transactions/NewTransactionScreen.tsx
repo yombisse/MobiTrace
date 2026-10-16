@@ -21,6 +21,8 @@ import dayjs from 'dayjs';
 import apiClient from '../../api/client';
 import { CNIBExtractionResult, FieldStatus } from '../../services/cnib/types';
 import { deleteCnibFile } from '../../utils/cnibFiles';
+import { getDisplayErrorMessage, extractApiError } from '../../utils/apiError';
+import { useQueryClient } from '@tanstack/react-query';
 
 // Constante pour le seuil de confirmation simple
 export const SEUIL_CONFIRMATION_SIMPLE = 2000;
@@ -50,23 +52,29 @@ const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: stri
       {uri ? (
         <View
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
             borderWidth: 1,
             paddingHorizontal: 16,
-            height: 48,
+            height: 120,
             borderColor: isFocused ? colors.forest : colors.line,
             borderRadius: 8,
             backgroundColor: colors.surface,
+            position: 'relative',
           }}
         >
-          <Image source={{ uri }} style={{ width: 60, height: 38, borderRadius: 4 }} />
+          <Image source={{ uri }} style={{ width: '100%', height: '100%', borderRadius: 6 }} resizeMode="cover" />
           <Pressable
             onPress={onClear}
-            style={{ marginLeft: 'auto' }}
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 8,
+              backgroundColor: 'rgba(0,0,0,0.5)',
+              borderRadius: 12,
+              padding: 4,
+            }}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <X size={20} color={colors.brick} />
+            <X size={20} color="white" />
           </Pressable>
         </View>
       ) : (
@@ -79,7 +87,7 @@ const PhotoInput = ({ label, uri, onPress, onClear }: { label: string; uri: stri
             alignItems: 'center',
             borderWidth: 1,
             paddingHorizontal: 16,
-            height: 48,
+            height: 120,
             borderColor: isFocused ? colors.forest : colors.line,
             borderRadius: 8,
             backgroundColor: colors.surface,
@@ -99,7 +107,13 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   const navigation = useNavigation();
   const { colors, spacing, typography } = useTheme();
 
-  const { data: reseaux } = useMesReseaux();
+  const {
+    data: reseaux,
+    isLoading: reseauxLoading,
+    isError: reseauxError,
+    error: reseauxErrorDetails,
+  } = useMesReseaux();
+  const queryClient = useQueryClient();
   const { verifierSessionOuverte } = useCaisseSession();
 
   const [typeOperation, setTypeOperation] = useState<TypeOperation>('depot');
@@ -208,6 +222,54 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     setExtractionResult(null);
     setFieldStatus({});
     setCameraVisible(false);
+
+    // Auto-launch OCR on this face
+    await analyzeFace(face, uri);
+  };
+
+  const analyzeFace = async (face: 'recto' | 'verso', uri: string) => {
+    if (!uri || analysisInProgress.current) return;
+
+    analysisInProgress.current = true;
+    try {
+      const result = await cardScan.processImage(uri);
+      if (!result) return;
+
+      setExtractionResult(result);
+
+      const newStatus: Record<string, FieldStatus> = {
+        nom: result.nom.status,
+        prenoms: result.prenoms.status,
+        dateNaissance: result.dateNaissance.status,
+        nationalite: result.nationalite.status,
+        numeroPiece: result.numeroPiece.status,
+        dateDelivrancePiece: result.dateDelivrance.status,
+        dateExpirationPiece: result.dateExpiration.status,
+      };
+
+      updateClientData(
+        {
+          nom: result.nom.value || '',
+          prenoms: result.prenoms.value || '',
+          dateNaissance: isoToDisplayDate(result.dateNaissance.value),
+          nationalite: result.nationalite.value || clientData.nationalite || '',
+          typePiece: result.typePiece || '',
+          numeroPiece: result.numeroPiece.value || '',
+          dateDelivrancePiece: isoToDisplayDate(result.dateDelivrance.value),
+          dateExpirationPiece: isoToDisplayDate(result.dateExpiration.value),
+        },
+        newStatus
+      );
+
+      Alert.alert(
+        'Analyse terminée',
+        'Analyse terminée. Vérifiez les informations pré-remplies.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      analysisInProgress.current = false;
+      // Files will be purged automatically after 24h on next app startup
+    }
   };
 
   const openCapture = async (face: 'recto' | 'verso') => {
@@ -255,10 +317,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
 
     analysisInProgress.current = true;
     try {
-      const result = await cardScan.processCard({
-        rectoUri,
-        versoUri: versoUri || undefined,
-      });
+      const result = await cardScan.processImage(rectoUri);
       if (!result) return;
 
       setExtractionResult(result);
@@ -335,11 +394,16 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     }
   }, [prefillClient, isoToDisplayDate]);
 
-  // Pré-sélection du réseau le plus utilisé
+  // Pré-sélectionner un réseau disponible et oublier toute sélection devenue invalide.
   useEffect(() => {
-    if (reseaux && reseaux.length > 0 && !reseauId) {
-      setReseauId(reseaux[0].id);
-      setSelectedReseau(reseaux[0]);
+    if (reseaux) {
+      if (!reseaux.some((reseau) => reseau.id === reseauId)) {
+        const firstReseau = reseaux[0];
+        setReseauId(firstReseau?.id ?? '');
+        setSelectedReseau(firstReseau ?? null);
+      } else {
+        setSelectedReseau(reseaux.find((reseau) => reseau.id === reseauId) ?? null);
+      }
     }
   }, [reseaux, reseauId]);
   
@@ -445,6 +509,15 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
 
   
   const handleContinuer = async () => {
+    if (reseauxLoading) return;
+    if (!reseaux?.length) {
+      Alert.alert(
+        'Aucun réseau actif',
+        'Activez un réseau dans « Mes réseaux » avant de créer une transaction.'
+      );
+      return;
+    }
+
     // Validation
     const cleanPhone = telephone.replace(/\D/g, '');
     
@@ -464,7 +537,10 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
     
     // Vérifier session caisse
     const reseau = reseaux?.find(r => r.id === reseauId);
-    if (!reseau) return;
+    if (!reseau || !reseau.actif) {
+      Alert.alert('Réseau indisponible', 'Sélectionnez un réseau actif de votre compte.');
+      return;
+    }
     
     setSelectedReseau(reseau);
     const sessionOuverte = await verifierSessionOuverte(reseauId);
@@ -485,6 +561,10 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
   };
   
   const soumettreTransaction = async (reseau: Reseau, montantNum: number) => {
+    if (!reseaux?.some((item) => item.id === reseau.id && item.actif)) {
+      Alert.alert('Réseau indisponible', 'Ce réseau n’est plus actif ou accessible avec ce compte.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       await apiClient.post('/transactions', {
@@ -505,11 +585,20 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
         date_expiration_piece: displayDateToApi(clientData.dateExpirationPiece),
       });
 
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['caisse'] }),
+        queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] }),
+      ]);
       Alert.alert('Succès', 'Transaction réussie !');
       navigation.goBack();
     } catch (error) {
       console.error('Erreur soumission transaction:', error);
-      Alert.alert('Erreur', 'Erreur lors de la transaction');
+      const { status } = extractApiError(error);
+      const message = status === 404
+        ? 'Le réseau sélectionné est introuvable ou n’est plus actif pour votre compte.'
+        : getDisplayErrorMessage(error);
+      Alert.alert('Erreur', message);
     } finally {
       setIsSubmitting(false);
       // Delete CNIB files after transaction submission
@@ -583,7 +672,17 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
             reseaux={reseaux || []}
             selectedId={reseauId}
             onSelect={setReseauId}
+            loading={reseauxLoading}
           />
+          {reseauxError ? (
+            <Text style={[typography.caption, { color: colors.brick, marginTop: spacing.sm }]}>
+              {getDisplayErrorMessage(reseauxErrorDetails)}
+            </Text>
+          ) : !reseauxLoading && !reseaux?.length ? (
+            <Text style={[typography.caption, { color: colors.inkSoft, marginTop: spacing.sm }]}>
+              Aucun réseau actif. Activez-en un dans « Mes réseaux » pour continuer.
+            </Text>
+          ) : null}
         </View>
         
         {/* Montant */}
@@ -676,15 +775,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
                 </Text>
               )}
 
-              {rectoUri && (
-                <Button
-                  variant="primary"
-                  label="Lancer l'analyse"
-                  onPress={handleAnalyseCard}
-                  disabled={cardScan.state === 'analysing'}
-                  style={{ marginTop: 8 }}
-                />
-              )}
+
               
               {/* Champs identité */}
               <TextField
@@ -781,7 +872,7 @@ export function NewTransactionScreen({ route }: NouvelleTransactionScreenProps) 
           variant="primary"
           label="Continuer"
           onPress={handleContinuer}
-          disabled={isSubmitting}
+          disabled={isSubmitting || reseauxLoading || !reseaux?.length}
           iconRight={isSubmitting ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
         />
       </View>

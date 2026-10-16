@@ -81,15 +81,15 @@ export function TextField({
   };
 
   const getBorderColor = () => {
-    if (error) return '#B5402C';
-    if (isFocused) return '#0F6B4F';
-    return '#DFE4E1';
+    if (error) return colors.brick;
+    if (isFocused) return colors.forest;
+    return colors.line;
   };
 
   const getIconColor = () => {
-    if (error) return '#B5402C';
-    if (isFocused) return '#0F6B4F';
-    return '#6B7A72';
+    if (error) return colors.brick;
+    if (isFocused) return colors.forest;
+    return colors.inkSoft;
   };
 
   const renderInput = (field: { onChange: (text: string) => void; value: string }) => (
@@ -103,7 +103,7 @@ export function TextField({
         height: multiline ? 'auto' : 52,
         borderColor: getBorderColor(),
         borderRadius: 14,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: colors.surface,
         opacity: editable ? 1 : 0.6,
       }}
     >
@@ -188,13 +188,13 @@ export function TextField({
       )}
       {badge && !multiline && (
         <View style={{
-          backgroundColor: '#E5E7EB',
+          backgroundColor: colors.line,
           paddingHorizontal: 8,
           paddingVertical: 4,
           borderRadius: 8,
           marginLeft: spacing.sm,
         }}>
-          <Text style={[typography.micro, { color: '#6B7280', fontWeight: '600' }]}>
+          <Text style={[typography.micro, { color: colors.inkSoft, fontWeight: '600' }]}>
             {badge}
           </Text>
         </View>
@@ -230,7 +230,7 @@ export function TextField({
   const renderErrorMessage = () => {
     if (!error) return null;
     return (
-      <Text style={[typography.micro, { color: '#B5402C', marginTop: spacing.xs }]}>
+      <Text style={[typography.micro, { color: colors.brick, marginTop: spacing.xs }]}>
         {error}
       </Text>
     );

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, ActivityIndicator, Alert, Image, ScrollView } from 'react-native';
 import { useTheme } from '../../theme';
 import { Button } from './Button';
@@ -12,7 +12,7 @@ interface EditReseauModalProps {
   onClose: () => void;
   onUpdate: (data: UpdateReseauRequest) => void;
   isLoading?: boolean;
-  initialData: { nom: string; logo: string | null };
+  initialData: { nom: string; code: string; logo: string | null };
 }
 
 export function EditReseauModal({
@@ -22,9 +22,16 @@ export function EditReseauModal({
   isLoading = false,
   initialData,
 }: EditReseauModalProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const [nom, setNom] = useState(initialData.nom);
+  const [code, setCode] = useState(initialData.code);
   const [logoUri, setLogoUri] = useState<string | null>(initialData.logo);
+
+  useEffect(() => {
+    setNom(initialData.nom);
+    setCode(initialData.code);
+    setLogoUri(initialData.logo);
+  }, [initialData.nom, initialData.code, initialData.logo]);
 
   const handleSelectLogo = async () => {
     const result: ImagePickerResponse = await launchImageLibrary({
@@ -52,14 +59,16 @@ export function EditReseauModal({
       return;
     }
 
-    onUpdate({
-      nom: nom.trim(),
-      logo: logoUri,
-    });
+    const updates: UpdateReseauRequest = {};
+    if (nom.trim() !== initialData.nom) updates.nom = nom.trim();
+    if (code.trim() !== initialData.code) updates.code = code.trim() ? code.trim().toUpperCase() : null;
+    if (logoUri !== initialData.logo) updates.logo = logoUri;
+    if (Object.keys(updates).length) onUpdate(updates);
   };
 
   const handleClose = () => {
     setNom(initialData.nom);
+    setCode(initialData.code);
     setLogoUri(initialData.logo);
     onClose();
   };
@@ -88,6 +97,14 @@ export function EditReseauModal({
               placeholder="Nom du réseau"
               value={nom}
               onChangeText={setNom}
+            />
+
+            <TextField
+              label="Code du réseau"
+              placeholder="Code (ex: ORANGE, MTN)"
+              value={code}
+              onChangeText={(text) => setCode(text.toUpperCase())}
+              autoCapitalize="characters"
             />
 
             <Text style={[typography.body, { color: colors.ink, marginBottom: 8, marginTop: 16 }]}>
@@ -128,7 +145,11 @@ export function EditReseauModal({
                   variant="primary"
                   label="Enregistrer"
                   onPress={handleUpdate}
-                  disabled={isLoading || !nom.trim()}
+                  disabled={isLoading || !nom.trim() || (
+                    nom.trim() === initialData.nom &&
+                    code.trim() === initialData.code &&
+                    logoUri === initialData.logo
+                  )}
                   iconRight={isLoading ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
                 />
               </View>

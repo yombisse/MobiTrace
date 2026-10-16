@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AuthService } from '../services';
 import { User } from '../api/types';
+import { queryClient } from '../api/queryClient';
 
 export interface Agent {
   id: string;
@@ -33,15 +34,27 @@ const userToAgent = (user: User): Agent => ({
   localisationPoint: user.localisation_point,
 });
 
-export const useSessionStore = create<SessionState>((set) => ({
+export const useSessionStore = create<SessionState>((set, get) => ({
   agent: null,
   user: null,
   status: 'idle',
-  setAgent: (agent, user) => set({ agent, user: user || null, status: 'authenticated' }),
-  clearSession: () => set({ agent: null, user: null, status: 'unauthenticated' }),
-  logout: async () => {
-    await AuthService.logout();
+  setAgent: (agent, user) => {
+    if (get().agent?.id !== agent.id) {
+      queryClient.clear();
+    }
+    set({ agent, user: user || null, status: 'authenticated' });
+  },
+  clearSession: () => {
+    queryClient.clear();
     set({ agent: null, user: null, status: 'unauthenticated' });
+  },
+  logout: async () => {
+    try {
+      await AuthService.logout();
+    } finally {
+      queryClient.clear();
+      set({ agent: null, user: null, status: 'unauthenticated' });
+    }
   },
   bootstrap: async () => {
     set({ status: 'loading' });
@@ -52,13 +65,18 @@ export const useSessionStore = create<SessionState>((set) => ({
         // Get current user
         const user = await AuthService.getCurrentUser();
         const agent = userToAgent(user);
+        if (get().agent?.id !== agent.id) {
+          queryClient.clear();
+        }
         set({ agent, user, status: 'authenticated' });
       } else {
+        queryClient.clear();
         set({ status: 'unauthenticated' });
       }
-    } catch (error) {
+    } catch {
       // If error, clear session and set as unauthenticated
       await AuthService.logout();
+      queryClient.clear();
       set({ agent: null, user: null, status: 'unauthenticated' });
     }
   },

@@ -4,7 +4,6 @@ import {
   Reseau,
   CreateReseauRequest,
   UpdateReseauRequest,
-  UpdateReseauActifRequest,
 } from '../api/types';
 
 class NetworkService {
@@ -12,10 +11,10 @@ class NetworkService {
    * List all networks
    */
   async listNetworks(avecSupprimes: boolean = false): Promise<Reseau[]> {
-    const response = await apiClient.get<Reseau[]>('/reseaux', {
+    const response = await apiClient.get<ApiResponse<Reseau[]>>('/reseaux', {
       params: { avec_supprimes: avecSupprimes },
     });
-    return response.data;
+    return response.data.data;
   }
 
   /**
@@ -35,7 +34,7 @@ class NetworkService {
   }
 
   /**
-   * Create a new network (admin only)
+   * Create a network for the authenticated agent
    */
   async createNetwork(data: CreateReseauRequest): Promise<Reseau> {
     const response = await apiClient.post<ApiResponse<Reseau>>('/reseaux', data);

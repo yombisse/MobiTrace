@@ -39,7 +39,7 @@ function getNetworkLogo(code: string | null | undefined, logoUrl: string | null)
 }
 
 export function ReseauListItem({ reseau, onToggle, onEdit, onDelete, loading = false }: ReseauListItemProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+  const { colors, typography } = useTheme();
 
   const getInitials = (code: string) => {
     return code.substring(0, 2).toUpperCase();

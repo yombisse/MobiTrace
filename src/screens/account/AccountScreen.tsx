@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, TextInput, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { StatusBar } from 'react-native';
 import { useTheme } from '../../theme';
 import { useSessionStore } from '../../store/useSessionStore';
 import { Button, Avatar } from '../../components/ui';
@@ -8,10 +9,14 @@ import { ProfilePhotoPicker } from '../../components/feature';
 import { ChangePasswordModal } from '../../components/modals';
 import AuthService from '../../services/AuthService';
 import { User as UserType } from '../../api/types';
-import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X, Network } from 'lucide-react-native';
+import { LogOut, User, MapPin, Phone, Bell, Lock, HelpCircle, ChevronRight, Edit, Check, X, Network, FileText } from 'lucide-react-native';
+import { useStatusBarStore } from '../../store/useStatusBarStore';
+import { openLegalNotice } from '../../utils/legal';
 
 export function AccountScreen() {
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const setStatusBar = useStatusBarStore((state) => state.setStatusBar);
   const { colors, typography, spacing } = useTheme();
   const { agent, user, logout } = useSessionStore();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
@@ -26,6 +31,11 @@ export function AccountScreen() {
     localisation_point: '',
   });
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+
+  useEffect(() => {
+    setStatusBar(isFocused ? '#0F6B4F' : null, isFocused ? 'light-content' : null);
+    return () => setStatusBar(null, null);
+  }, [isFocused, setStatusBar]);
 
   useEffect(() => {
     fetchUserDetails();
@@ -43,15 +53,28 @@ export function AccountScreen() {
     }
   };
 
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await logout();
-    } catch (error) {
-      console.error('Logout error:', error);
-    } finally {
-      setIsLoggingOut(false);
-    }
+  const handleLogout = () => {
+    Alert.alert(
+      'Confirmer la déconnexion',
+      'Voulez-vous vraiment vous déconnecter de votre compte ?',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Déconnexion',
+          style: 'destructive',
+          onPress: async () => {
+            setIsLoggingOut(true);
+            try {
+              await logout();
+            } catch (error) {
+              console.error('Logout error:', error);
+            } finally {
+              setIsLoggingOut(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleEdit = () => {
@@ -162,6 +185,7 @@ export function AccountScreen() {
   if (isLoadingUser) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        {isFocused && <StatusBar barStyle="light-content" />}
         <ActivityIndicator size="large" color={colors.forest} />
       </View>
     );
@@ -170,6 +194,7 @@ export function AccountScreen() {
   if (!userDetails) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background, justifyContent: 'center', alignItems: 'center' }]}>
+        {isFocused && <StatusBar barStyle="light-content" />}
         <Text style={[typography.body, { color: colors.ink }]}>
           Impossible de charger les informations de l'agent
         </Text>
@@ -179,9 +204,10 @@ export function AccountScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
+      {isFocused && <StatusBar barStyle="light-content" />}
       <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
         {/* Profile Header */}
-        <View style={[styles.profileHeader, { backgroundColor: colors.forest }]}>
+        <View style={[styles.profileHeader, { backgroundColor: '#0F6B4F' }]}>
           <View style={styles.profileContent}>
             <View style={styles.avatar}>
               {isEditing ? (
@@ -399,6 +425,21 @@ export function AccountScreen() {
               </View>
               <Text style={[typography.body, { color: colors.ink, flex: 1 }]}>
                 Centre d'assistance
+              </Text>
+              <ChevronRight size={20} color={colors.inkFaint} />
+            </Pressable>
+            <View style={[styles.menuDivider, { backgroundColor: colors.line }]} />
+            <Pressable
+              style={styles.menuItem}
+              onPress={openLegalNotice}
+              accessibilityRole="link"
+              accessibilityLabel="Politique de confidentialité et conditions d’utilisation"
+            >
+              <View style={[styles.menuIcon, { backgroundColor: colors.mint }]}>
+                <FileText size={18} color={colors.forestDeep} />
+              </View>
+              <Text style={[typography.body, { color: colors.ink, flex: 1 }]}>
+                Politique de confidentialité et conditions d’utilisation
               </Text>
               <ChevronRight size={20} color={colors.inkFaint} />
             </Pressable>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, ActivityIndicator, Alert, Image, ScrollView } from 'react-native';
 import { useTheme } from '../../theme';
 import { Button } from './Button';
@@ -6,6 +6,22 @@ import { TextField } from './TextField';
 import { XCircle, Image as ImageIcon } from 'lucide-react-native';
 import { launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
 import { CreateReseauRequest } from '../../api/types';
+
+const deriveReseauCode = (name: string) => {
+  const normalizedName = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+
+  if (normalizedName.startsWith('orange money')) return 'OM';
+  if (normalizedName.startsWith('moov money')) return 'MV';
+  if (/^(liquidicash|liguidicash|liquid cash)/.test(normalizedName)) return 'LC';
+
+  const words = normalizedName.match(/[a-z0-9]+/g) ?? [];
+  if (words.length > 1) return words.map((word) => word[0]).join('').toUpperCase();
+  return words[0]?.slice(0, 2).toUpperCase() ?? '';
+};
 
 interface AddReseauModalProps {
   isVisible: boolean;
@@ -20,10 +36,23 @@ export function AddReseauModal({
   onAdd,
   isLoading = false,
 }: AddReseauModalProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const [nom, setNom] = useState('');
   const [code, setCode] = useState('');
   const [logoUri, setLogoUri] = useState<string | null>(null);
+
+  const handleNameChange = (name: string) => {
+    setNom(name);
+    setCode(deriveReseauCode(name));
+  };
+
+  useEffect(() => {
+    if (isVisible) {
+      setNom('');
+      setCode('');
+      setLogoUri(null);
+    }
+  }, [isVisible]);
 
   const handleSelectLogo = async () => {
     const result: ImagePickerResponse = await launchImageLibrary({
@@ -51,14 +80,9 @@ export function AddReseauModal({
       return;
     }
 
-    if (!code.trim()) {
-      Alert.alert('Erreur', 'Le code du réseau est requis');
-      return;
-    }
-
     onAdd({
       nom: nom.trim(),
-      code: code.trim().toUpperCase(),
+      ...(code.trim() ? { code: code.trim().toUpperCase() } : {}),
       logo: logoUri,
     });
   };
@@ -93,12 +117,12 @@ export function AddReseauModal({
               label="Nom du réseau"
               placeholder="Nom du réseau"
               value={nom}
-              onChangeText={setNom}
+              onChangeText={handleNameChange}
             />
 
             <TextField
               label="Code du réseau"
-              placeholder="Code (ex: ORANGE, MTN)"
+              placeholder="Code (facultatif)"
               value={code}
               onChangeText={(text) => setCode(text.toUpperCase())}
               autoCapitalize="characters"
@@ -142,7 +166,7 @@ export function AddReseauModal({
                   variant="primary"
                   label="Ajouter"
                   onPress={handleAdd}
-                  disabled={isLoading || !nom.trim() || !code.trim()}
+                  disabled={isLoading || !nom.trim()}
                   iconRight={isLoading ? <ActivityIndicator size="small" color={colors.forest} /> : undefined}
                 />
               </View>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { View, ScrollView, StyleSheet, Text, ActivityIndicator, SafeAreaView, Alert } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { DatePicker } from '../../components/ui/DatePicker';
@@ -10,18 +10,6 @@ import { Calendar, Download, FileText, Info } from 'lucide-react-native';
 import { useReseaux } from '../../hooks/useReseaux';
 import { useExportTransactions } from '../../hooks/useExportTransactions';
 import dayjs from 'dayjs';
-
-interface ExportData {
-  debut: string;
-  fin: string;
-  reseau?: string;
-}
-
-interface ExportData {
-  debut: string;
-  fin: string;
-  reseau?: string;
-}
 
 export function ExportScreen() {
   const navigation = useNavigation();
@@ -76,7 +64,7 @@ export function ExportScreen() {
       await exportPdf({
         debut: debut || '',
         fin: fin || '',
-        reseau: reseau || undefined,
+        reseau_id: reseau || undefined,
       });
       Alert.alert('Succès', 'PDF exporté avec succès');
     } catch (error) {
@@ -89,11 +77,6 @@ export function ExportScreen() {
     label: r.nom,
     value: r.id,
   })) || [];
-
-  // Formatter les dates en YYYY-MM-DD à partir de la date locale
-  const formatDate = (date: Date) => {
-    return dayjs(date).format('YYYY-MM-DD');
-  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>

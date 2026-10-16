@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, ScrollView, KeyboardAvoidingView, Platform, Image, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { useForm } from 'react-hook-form';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { TextField, Button, Banner } from '../../components/ui';
 import { AuthService } from '../../services';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Phone, Key, ArrowRight, Info } from 'lucide-react-native';
+import { Smartphone, Lock, ArrowRight, Info } from 'lucide-react-native';
 import { PHONE_MASK } from '../../constants/masks';
 import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
+import { useStatusBarStore } from '../../store/useStatusBarStore';
 
 // Convert User to Agent
 const userToAgent = (user: any) => ({
@@ -28,6 +29,8 @@ interface LoginFormData {
 export function LoginScreen() {
   const { colors, spacing, typography } = useTheme();
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const setStatusBar = useStatusBarStore((state) => state.setStatusBar);
   const setAgent = useSessionStore((state) => state.setAgent);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +50,11 @@ export function LoginScreen() {
 
   const telephone = watch('telephone');
   const password = watch('password');
+
+  useEffect(() => {
+    setStatusBar(isFocused ? '#0F6B4F' : null, isFocused ? 'light-content' : null);
+    return () => setStatusBar(null, null);
+  }, [isFocused, setStatusBar]);
 
   const isFormValid = () => {
     const hasTelephone = telephone.replace(/\D/g, '').length >= 8;
@@ -101,13 +109,13 @@ export function LoginScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
-          backgroundColor: '#F6F7F4',
+          backgroundColor: colors.background,
           paddingBottom: 60,
         }}
         keyboardShouldPersistTaps="handled"
       >
         {/* Bandeau de marque */}
-        <View style={styles.headerGradient}>
+        <View style={[styles.headerGradient, { backgroundColor: '#0F6B4F' }]}>
           <View style={styles.headerContent}>
             {/* Logo dans un badge rond */}
             <View style={styles.logoBadge}>
@@ -124,15 +132,15 @@ export function LoginScreen() {
         </View>
 
         {/* Zone de formulaire */}
-        <View style={styles.formContainer}>
-          <Text style={styles.formTitle}>Connexion</Text>
-          <Text style={styles.formSubtitle}>Accédez à votre espace</Text>
+        <View style={[styles.formContainer, { backgroundColor: colors.background }]}>
+          <Text style={[styles.formTitle, { color: colors.ink }]}>Connexion</Text>
+          <Text style={[styles.formSubtitle, { color: colors.inkSoft }]}>Accédez à votre espace</Text>
 
           {/* Bandeau d'erreur */}
           {error && (
-            <View style={styles.errorBanner}>
-              <Info size={20} color="#B3462C" />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={[styles.errorBanner, { backgroundColor: colors.brickSoft }]}>
+              <Info size={20} color={colors.brick} />
+              <Text style={[styles.errorText, { color: colors.brick }]}>{error}</Text>
             </View>
           )}
 
@@ -142,7 +150,7 @@ export function LoginScreen() {
             control={control as any}
             label="Numéro de téléphone"
             placeholder="+226 XXX XXX XXX"
-            icon={<Phone size={20} color="#5C6B63" />}
+            icon={<Smartphone size={20} color={colors.inkSoft} />}
             mask={PHONE_MASK}
             keyboardType="phone-pad"
             rules={{
@@ -158,7 +166,7 @@ export function LoginScreen() {
             control={control as any}
             label="Mot de passe"
             placeholder="Entrez votre mot de passe"
-            icon={<Key size={20} color="#5C6B63" />}
+            icon={<Lock size={20} color={colors.inkSoft} />}
             secure
             keyboardType="default"
             rules={{
@@ -194,7 +202,7 @@ export function LoginScreen() {
               style={styles.registerLink}
             >
               <Text style={styles.registerLinkText}>Créer un compte</Text>
-              <ArrowRight size={18} color="#0E6B4F" style={{ marginLeft: 4 }} />
+              <ArrowRight size={18} color={colors.forest} style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           </View>
         </View>

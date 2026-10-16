@@ -14,6 +14,7 @@ import { TextField } from '../../components/ui/TextField';
 import { Button } from '../../components/ui/Button';
 import AuthService from '../../services/AuthService';
 import { validatePassword, PASSWORD_EXAMPLE } from '../../utils/validation';
+import { Lock } from 'lucide-react-native';
 
 interface FormData {
   current_password: string;
@@ -116,6 +117,7 @@ export function ChangePasswordScreen() {
                   placeholder="Entrez votre mot de passe actuel"
                   value={field.value}
                   onChangeText={field.onChange}
+                  icon={<Lock size={20} color={colors.inkSoft} />}
                   secure
                   helperText={errors.current_password?.message}
                   helperVariant={errors.current_password ? 'danger' : 'neutral'}
@@ -141,6 +143,7 @@ export function ChangePasswordScreen() {
                   placeholder="Minimum 6 caractères"
                   value={field.value}
                   onChangeText={field.onChange}
+                  icon={<Lock size={20} color={colors.inkSoft} />}
                   secure
                   helperText={errors.password?.message || PASSWORD_EXAMPLE}
                   helperVariant={errors.password ? 'danger' : 'neutral'}
@@ -169,6 +172,7 @@ export function ChangePasswordScreen() {
                   placeholder="Répétez le nouveau mot de passe"
                   value={field.value}
                   onChangeText={field.onChange}
+                  icon={<Lock size={20} color={colors.inkSoft} />}
                   secure
                   helperText={errors.password_confirmation?.message}
                   helperVariant={errors.password_confirmation ? 'danger' : 'neutral'}

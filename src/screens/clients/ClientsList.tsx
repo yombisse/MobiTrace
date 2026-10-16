@@ -148,7 +148,7 @@ export function ClientsList() {
         trailingTop={lastTransactionText}
         trailingBottom={
           item.nombre_transactions !== undefined && item.nombre_transactions > 0 ? (
-            <View style={[styles.statBadge, { backgroundColor: '#0F6B4F' }]}>
+            <View style={[styles.statBadge, { backgroundColor: colors.forest }]}>
               <Text style={styles.statBadgeText}>
                 {item.nombre_transactions} trans.
               </Text>
@@ -207,13 +207,13 @@ export function ClientsList() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: '#FFFFFF' }]}>
+      <View style={[styles.header, { backgroundColor: colors.surface }]}>
         <Text style={[typography.h1, { color: colors.ink, fontWeight: '700' }]}>
           Clients
         </Text>
       </View>
 
-      <View style={[styles.searchSection, { backgroundColor: '#FFFFFF' }]}>
+      <View style={[styles.searchSection, { backgroundColor: colors.surface }]}>
         <SearchHeader
           placeholder="Rechercher un nom ou un numéro..."
           value={searchQuery}
@@ -221,7 +221,7 @@ export function ClientsList() {
         />
       </View>
 
-      <View style={[styles.counterSection, { backgroundColor: '#FFFFFF' }]}>
+      <View style={[styles.counterSection, { backgroundColor: colors.surface }]}>
         <Text style={[typography.caption, { color: colors.inkFaint, fontWeight: '600' }]}>
           {filteredClients.length} client{filteredClients.length !== 1 ? 's' : ''} trouvé{filteredClients.length !== 1 ? 's' : ''}
         </Text>
@@ -236,7 +236,7 @@ export function ClientsList() {
         ListFooterComponent={renderFooter}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
-        style={{ backgroundColor: '#FFFFFF' }}
+        style={{ backgroundColor: colors.surface }}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}

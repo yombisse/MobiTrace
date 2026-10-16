@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, ScrollView, KeyboardAvoidingView, Platform, Image, TouchableOpacity, Text, Alert, Linking, StyleSheet } from 'react-native';
 import { useForm } from 'react-hook-form';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { TextField, Button, Banner } from '../../components/ui';
 import { AuthService } from '../../services';
 import { Mail, ArrowLeft, MessageCircle, Info } from 'lucide-react-native';
+import { useStatusBarStore } from '../../store/useStatusBarStore';
 
 interface ForgotPasswordFormData {
   email: string;
@@ -14,8 +15,15 @@ interface ForgotPasswordFormData {
 export function ForgotPin() {
   const { colors, spacing, typography } = useTheme();
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
+  const setStatusBar = useStatusBarStore((state) => state.setStatusBar);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatusBar(isFocused ? '#0F6B4F' : null, isFocused ? 'light-content' : null);
+    return () => setStatusBar(null, null);
+  }, [isFocused, setStatusBar]);
 
   const {
     control,
@@ -70,12 +78,12 @@ export function ForgotPin() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
-          backgroundColor: '#F6F7F4',
+          backgroundColor: colors.background,
         }}
         keyboardShouldPersistTaps="handled"
       >
         {/* Bandeau de marque */}
-        <View style={styles.headerGradient}>
+        <View style={[styles.headerGradient, { backgroundColor: '#0F6B4F' }]}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.backButton}
@@ -99,15 +107,15 @@ export function ForgotPin() {
         </View>
 
         {/* Zone de formulaire */}
-        <View style={styles.formContainer}>
-          <Text style={styles.formTitle}>Mot de passe oublié ?</Text>
-          <Text style={styles.formSubtitle}>Entrez votre email pour recevoir un code de réinitialisation</Text>
+        <View style={[styles.formContainer, { backgroundColor: colors.background }]}>
+          <Text style={[styles.formTitle, { color: colors.ink }]}>Mot de passe oublié ?</Text>
+          <Text style={[styles.formSubtitle, { color: colors.inkSoft }]}>Entrez votre email pour recevoir un code de réinitialisation</Text>
 
           {/* Bandeau d'erreur */}
           {error && (
-            <View style={styles.errorBanner}>
-              <Info size={20} color="#B3462C" />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={[styles.errorBanner, { backgroundColor: colors.brickSoft }]}>
+              <Info size={20} color={colors.brick} />
+              <Text style={[styles.errorText, { color: colors.brick }]}>{error}</Text>
             </View>
           )}
 
@@ -117,7 +125,7 @@ export function ForgotPin() {
             control={control as any}
             label="Email"
             placeholder="exemple@email.com"
-            icon={<Mail size={20} color="#5C6B63" />}
+            icon={<Mail size={20} color={colors.inkSoft} />}
             keyboardType="email-address"
             rules={{
               required: 'L\'email est requis',
@@ -146,8 +154,8 @@ export function ForgotPin() {
               onPress={handleWhatsAppSupport}
               style={styles.whatsappButton}
             >
-              <MessageCircle size={20} color="#0A4E3A" />
-              <Text style={styles.whatsappButtonText}>Contacter le support WhatsApp</Text>
+              <MessageCircle size={20} color={colors.forestDeep} />
+              <Text style={[styles.whatsappButtonText, { color: colors.forestDeep }]}>Contacter le support WhatsApp</Text>
             </TouchableOpacity>
           </View>
         </View>

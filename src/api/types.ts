@@ -227,14 +227,14 @@ export interface Reseau {
 
 export interface CreateReseauRequest {
   nom: string;
-  code: string;
+  code?: string;
   logo?: string | null;
 }
 
 export interface UpdateReseauRequest {
   nom?: string;
+  code?: string | null;
   logo?: string | null;
-  actif?: boolean;
 }
 
 export interface UpdateReseauActifRequest {

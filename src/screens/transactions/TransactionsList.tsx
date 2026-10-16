@@ -195,7 +195,7 @@ export function TransactionsList() {
   };
 
   const renderSectionHeader = ({ section }: { section: TransactionSection }) => (
-    <View style={[styles.sectionHeaderContainer, { backgroundColor: '#FFFFFF' }]}>
+    <View style={[styles.sectionHeaderContainer, { backgroundColor: colors.surface }]}>
       <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>{section.title}</Text>
       <Text style={[typography.caption, { color: colors.inkFaint }]}>
         {section.count} transaction{section.count > 1 ? 's' : ''} · {formatAmount(section.total)} FCFA
@@ -396,7 +396,7 @@ export function TransactionsList() {
               contentContainerStyle={styles.listContent}
               stickySectionHeadersEnabled={true}
               showsVerticalScrollIndicator={false}
-              style={{ backgroundColor: '#FFFFFF' }}
+              style={{ backgroundColor: colors.surface }}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefetching}

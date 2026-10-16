@@ -11,7 +11,7 @@ import dayjs from 'dayjs';
 interface ExportModalProps {
   visible: boolean;
   onClose: () => void;
-  onExport: (params: { debut: string; fin: string; reseau?: string }) => void;
+  onExport: (params: { debut: string; fin: string; reseau_id?: string }) => void;
   isLoading?: boolean;
 }
 
@@ -55,7 +55,7 @@ export function ExportModal({
     onExport({
       debut: dateDebut,
       fin: dateFin,
-      reseau: reseauId || undefined,
+      reseau_id: reseauId || undefined,
     });
     
     // Fermer la modal après l'appel à onExport

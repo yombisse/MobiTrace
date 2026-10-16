@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, Alert } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator, Pressable, Alert, RefreshControl } from 'react-native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { useQueryClient } from '@tanstack/react-query';
 import { ReseauListItem, AddReseauModal, EditReseauModal } from '../../components/feature';
@@ -8,13 +8,33 @@ import { FloatingActionButton } from '../../components/ui/FloatingActionButton';
 import NetworkService from '../../services/NetworkService';
 import { Reseau, CreateReseauRequest, UpdateReseauRequest } from '../../api/types';
 import { ArrowLeft, RefreshCw, Plus } from 'lucide-react-native';
+import { extractApiError, getDisplayErrorMessage } from '../../utils/apiError';
+import { useSessionStore } from '../../store/useSessionStore';
+
+function getNetworkErrorMessage(err: unknown): string {
+  const { status } = extractApiError(err);
+  if (status === 404) {
+    return 'Ce réseau est introuvable ou n’est plus accessible avec ce compte.';
+  }
+  if (status === 422) {
+    return getDisplayErrorMessage(err);
+  }
+  return status ? getDisplayErrorMessage(err) : 'Vérifiez votre connexion internet et réessayez.';
+}
 
 export function MesReseauxScreen() {
   const navigation = useNavigation();
-  const { colors, typography, spacing } = useTheme();
+  const { colors, typography } = useTheme();
   const queryClient = useQueryClient();
+  const goToProfile = () => {
+    navigation.getParent()?.dispatch(
+      CommonActions.navigate('Profil', { screen: 'Account' }),
+    );
+  };
+  const agentId = useSessionStore((state) => state.agent?.id);
   const [reseaux, setReseaux] = useState<Reseau[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatingReseauId, setUpdatingReseauId] = useState<string | null>(null);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
@@ -22,24 +42,31 @@ export function MesReseauxScreen() {
   const [editingReseau, setEditingReseau] = useState<Reseau | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const latestFetchId = useRef(0);
 
-  const fetchReseaux = async () => {
+  const fetchReseaux = useCallback(async (refresh = false) => {
+    const fetchId = ++latestFetchId.current;
     try {
-      setIsLoading(true);
+      if (refresh) setIsRefreshing(true);
+      else setIsLoading(true);
       setError(null);
       const data = await NetworkService.getMesReseaux();
-      setReseaux(data);
+      if (fetchId === latestFetchId.current) setReseaux(data);
     } catch (err) {
       console.error('Error fetching réseaux:', err);
-      setError('Impossible de charger les réseaux');
+      if (fetchId === latestFetchId.current) setError(getNetworkErrorMessage(err));
     } finally {
-      setIsLoading(false);
+      if (fetchId === latestFetchId.current) {
+        if (refresh) setIsRefreshing(false);
+        else setIsLoading(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
+    setReseaux([]);
     fetchReseaux();
-  }, []);
+  }, [agentId, fetchReseaux]);
 
   const handleToggle = async (reseau: Reseau) => {
     const previousActif = reseau.actif;
@@ -63,7 +90,7 @@ export function MesReseauxScreen() {
       setReseaux(prev =>
         prev.map(r => r.id === reseau.id ? { ...r, actif: previousActif } : r)
       );
-      Alert.alert('Erreur', 'Impossible de mettre à jour, réessayez');
+      Alert.alert('Erreur', getNetworkErrorMessage(err));
     } finally {
       setUpdatingReseauId(null);
     }
@@ -72,13 +99,17 @@ export function MesReseauxScreen() {
   const handleAddReseau = async (data: CreateReseauRequest) => {
     try {
       setIsAdding(true);
-      const newReseau = await NetworkService.createNetwork(data);
-      setReseaux(prev => [...prev, newReseau]);
+      await NetworkService.createNetwork(data);
       setIsAddModalVisible(false);
+      await fetchReseaux(true);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['reseaux'] }),
+        queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] }),
+      ]);
       Alert.alert('Succès', 'Réseau ajouté avec succès');
     } catch (err) {
       console.error('Error adding réseau:', err);
-      Alert.alert('Erreur', 'Impossible d\'ajouter le réseau');
+      Alert.alert('Erreur', getNetworkErrorMessage(err));
     } finally {
       setIsAdding(false);
     }
@@ -93,12 +124,16 @@ export function MesReseauxScreen() {
       setReseaux(prev =>
         prev.map(r => r.id === editingReseau.id ? updatedReseau : r)
       );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['reseaux'] }),
+        queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] }),
+      ]);
       setIsEditModalVisible(false);
       setEditingReseau(null);
       Alert.alert('Succès', 'Réseau mis à jour avec succès');
     } catch (err) {
       console.error('Error updating réseau:', err);
-      Alert.alert('Erreur', 'Impossible de mettre à jour le réseau');
+      Alert.alert('Erreur', getNetworkErrorMessage(err));
     } finally {
       setIsUpdating(false);
     }
@@ -131,10 +166,14 @@ export function MesReseauxScreen() {
     try {
       await NetworkService.deleteNetwork(reseauId);
       setReseaux(prev => prev.filter(r => r.id !== reseauId));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['reseaux'] }),
+        queryClient.invalidateQueries({ queryKey: ['mes-reseaux'] }),
+      ]);
       Alert.alert('Succès', 'Réseau supprimé avec succès');
     } catch (err) {
       console.error('Error deleting réseau:', err);
-      Alert.alert('Erreur', 'Impossible de supprimer le réseau');
+      Alert.alert('Erreur', getNetworkErrorMessage(err));
     }
   };
 
@@ -155,7 +194,7 @@ export function MesReseauxScreen() {
         <View style={[styles.header, { backgroundColor: colors.surface }]}>
           <Pressable
             style={[styles.backButton, { backgroundColor: colors.mint }]}
-            onPress={() => navigation.goBack()}
+            onPress={goToProfile}
           >
             <ArrowLeft size={20} color={colors.forest} />
           </Pressable>
@@ -170,7 +209,7 @@ export function MesReseauxScreen() {
           </Text>
           <Pressable
             style={[styles.retryButton, { backgroundColor: colors.forest }]}
-            onPress={fetchReseaux}
+            onPress={() => fetchReseaux()}
           >
             <RefreshCw size={18} color={colors.surface} />
             <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginLeft: 8 }]}>
@@ -188,7 +227,7 @@ export function MesReseauxScreen() {
       <View style={[styles.header, { backgroundColor: colors.surface }]}>
         <Pressable
           style={[styles.backButton, { backgroundColor: colors.mint }]}
-          onPress={() => navigation.goBack()}
+          onPress={goToProfile}
         >
           <ArrowLeft size={20} color={colors.forest} />
         </Pressable>
@@ -197,7 +236,11 @@ export function MesReseauxScreen() {
         </Text>
       </View>
 
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => fetchReseaux(true)} />}
+      >
         {/* Help Text */}
         <View style={styles.helpContainer}>
           <Text style={[typography.body, { color: colors.inkSoft, textAlign: 'center' }]}>
@@ -257,7 +300,8 @@ export function MesReseauxScreen() {
           isLoading={isUpdating}
           initialData={{
             nom: editingReseau.nom,
-            logo: editingReseau.logo,
+              code: editingReseau.code,
+              logo: editingReseau.logo,
           }}
         />
       )}
