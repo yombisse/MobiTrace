@@ -1,7 +1,8 @@
 import ImageResizer from '@bam.tech/react-native-image-resizer';
+import { CNIB_MAX_LONG_SIDE } from './boundedImage';
 
-const DEFAULT_WIDTH = 2000;
-const DEFAULT_HEIGHT = 2000;
+const DEFAULT_WIDTH = CNIB_MAX_LONG_SIDE;
+const DEFAULT_HEIGHT = CNIB_MAX_LONG_SIDE;
 
 /**
  * Helper sécurisé pour redimensionner une image.
@@ -49,7 +50,7 @@ export async function safeResizeImage(
     );
 
     return result.uri;
-  } catch (error) {
+  } catch {
     return uri;
   }
 }

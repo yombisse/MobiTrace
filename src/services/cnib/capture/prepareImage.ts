@@ -1,7 +1,7 @@
 import { Image } from 'react-native';
 import { safeResizeImage } from './safeResize';
+import { CNIB_MAX_LONG_SIDE } from './boundedImage';
 
-const MAX_LONG_SIDE = 2000;
 const QUALITY = 85;
 
 export async function prepareForOcr(uri: string): Promise<string> {
@@ -22,23 +22,23 @@ export async function prepareForOcr(uri: string): Promise<string> {
 
     // Guard against invalid dimensions
     if (!isFinite(maxDimension) || maxDimension <= 0) {
-      console.warn('[prepareForOcr] Invalid image dimensions, using original URI');
+      if (__DEV__) console.warn('[CNIB-OCR] Invalid image dimensions');
       return uri;
     }
 
     // If already small enough, return original
-    if (maxDimension <= MAX_LONG_SIDE) {
+    if (maxDimension <= CNIB_MAX_LONG_SIDE) {
       return uri;
     }
 
     // Calculate target dimensions maintaining aspect ratio
-    const scale = MAX_LONG_SIDE / maxDimension;
+    const scale = CNIB_MAX_LONG_SIDE / maxDimension;
     const targetWidth = Math.round(width * scale);
     const targetHeight = Math.round(height * scale);
 
     // Guard against invalid target dimensions
     if (!isFinite(targetWidth) || !isFinite(targetHeight) || targetWidth <= 0 || targetHeight <= 0) {
-      console.warn('[prepareForOcr] Invalid target dimensions, using original URI');
+      if (__DEV__) console.warn('[CNIB-OCR] Invalid target dimensions');
       return uri;
     }
 
@@ -60,7 +60,7 @@ export async function prepareForOcr(uri: string): Promise<string> {
 
     return result;
   } catch (error) {
-    console.error('[prepareForOcr] Resizing failed, using original URI:', error);
+    if (__DEV__) console.error('[CNIB-OCR] Image resizing failed:', error instanceof Error ? error.name : 'UnknownError');
     return uri;
   }
 }

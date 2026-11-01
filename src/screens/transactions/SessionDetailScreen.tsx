@@ -217,7 +217,7 @@ export function SessionDetailScreen() {
               </View>
             )}
             {session.justification_ouverture && (
-              <View style={[styles.justificationBox, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', marginTop: 8 }]}>
+              <View style={[styles.justificationBox, { backgroundColor: colors.brickSoft, borderColor: colors.brick, marginTop: 8 }]}>
                 <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 4 }]}>Justification</Text>
                 <Text style={[typography.body, { color: colors.ink }]}>
                   {session.justification_ouverture}
@@ -306,8 +306,8 @@ export function SessionDetailScreen() {
             </View>
           )}
           {hasEcartFloat && session.ecart_float !== null && (
-            <View style={[styles.ecartBox, { backgroundColor: session.ecart_float > 0 ? '#FEE2E2' : '#DCFCE7', marginTop: 8 }]}>
-              <Text style={[typography.caption, { color: session.ecart_float > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
+            <View style={[styles.ecartBox, { backgroundColor: session.ecart_float > 0 ? colors.brickSoft : colors.mint, marginTop: 8 }]}>
+              <Text style={[typography.caption, { color: session.ecart_float > 0 ? colors.brick : colors.forestDeep, fontWeight: '600' }]}>
                 Écart : {session.ecart_float > 0 ? '+' : ''}{formatAmount(session.ecart_float)} FCFA
               </Text>
             </View>
@@ -342,8 +342,8 @@ export function SessionDetailScreen() {
             </View>
           )}
           {hasEcartCash && session.ecart_cash !== null && (
-            <View style={[styles.ecartBox, { backgroundColor: session.ecart_cash > 0 ? '#FEE2E2' : '#DCFCE7', marginTop: 8 }]}>
-              <Text style={[typography.caption, { color: session.ecart_cash > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
+            <View style={[styles.ecartBox, { backgroundColor: session.ecart_cash > 0 ? colors.brickSoft : colors.mint, marginTop: 8 }]}>
+              <Text style={[typography.caption, { color: session.ecart_cash > 0 ? colors.brick : colors.forestDeep, fontWeight: '600' }]}>
                 Écart : {session.ecart_cash > 0 ? '+' : ''}{formatAmount(session.ecart_cash)} FCFA
               </Text>
             </View>
@@ -352,7 +352,7 @@ export function SessionDetailScreen() {
 
         {/* Justification si écart */}
         {hasEcart && session.justification && (
-          <View style={[styles.justificationBox, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}>
+          <View style={[styles.justificationBox, { backgroundColor: colors.brickSoft, borderColor: colors.brick }]}>
             <Text style={[typography.caption, { color: colors.inkSoft, marginBottom: 4 }]}>Justification</Text>
             <Text style={[typography.body, { color: colors.ink }]}>
               {session.justification}

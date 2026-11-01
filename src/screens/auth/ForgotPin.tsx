@@ -149,10 +149,10 @@ export function ForgotPin() {
 
           {/* Support WhatsApp */}
           <View style={styles.supportContainer}>
-            <Text style={styles.supportText}>Vous n'avez pas d'email ou vous l'avez oublié ?</Text>
+            <Text style={[styles.supportText, { color: colors.inkFaint }]}>Vous n'avez pas d'email ou vous l'avez oublié ?</Text>
             <TouchableOpacity
               onPress={handleWhatsAppSupport}
-              style={styles.whatsappButton}
+              style={[styles.whatsappButton, { backgroundColor: colors.mint }]}
             >
               <MessageCircle size={20} color={colors.forestDeep} />
               <Text style={[styles.whatsappButtonText, { color: colors.forestDeep }]}>Contacter le support WhatsApp</Text>

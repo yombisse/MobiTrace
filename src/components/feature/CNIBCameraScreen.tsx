@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,7 +6,6 @@ import {
   Text,
   Pressable,
   ActivityIndicator,
-  Alert,
   Modal,
   Image,
 } from 'react-native';
@@ -17,6 +16,9 @@ import ImageEditor from '@react-native-community/image-editor';
 import { computeCropRect } from '../../services/cnib/capture/cropToGuideFrame';
 import { safeResizeImage } from '../../services/cnib/capture/safeResize';
 import { deleteCnibFile } from '../../utils/cnibFiles';
+import { logCnibImageMetadata, runCnibDiagnosticStage } from '../../services/cnib/diagnostics';
+import { CNIB_MAX_LONG_SIDE, prepareCnibImage } from '../../services/cnib/capture/boundedImage';
+import { Platform } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
 
@@ -28,15 +30,19 @@ const CARD_HEIGHT = CARD_WIDTH / ID1_RATIO;
 interface CNIBCameraScreenProps {
   isVisible: boolean;
   onClose: () => void;
-  onCapture: (uri: string, face: 'recto' | 'verso') => void;
+  onCapture: (uri: string, face: 'recto' | 'verso') => void | Promise<void>;
+  onError: (message: string) => void;
   face: 'recto' | 'verso';
+  diagnosticScanId: string;
 }
 
 export function CNIBCameraScreen({
   isVisible,
   onClose,
   onCapture,
+  onError,
   face,
+  diagnosticScanId,
 }: CNIBCameraScreenProps) {
   const { colors, typography } = useTheme();
   const cameraRef = useRef<any>(null);
@@ -77,49 +83,55 @@ export function CNIBCameraScreen({
     try {
       if (photoOutput) {
         // VisionCamera v5: use PhotoOutput
-        const photo = await photoOutput.capturePhoto({}, {});
-        const path = await photo.saveToTemporaryFileAsync();
+        const { path } = await runCnibDiagnosticStage(diagnosticScanId, 'camera_capture', async () => {
+          const capturedPhoto = await photoOutput.capturePhoto({}, {});
+          try {
+            const savedPath = await capturedPhoto.saveToTemporaryFileAsync();
+            return { path: savedPath, photo: capturedPhoto };
+          } catch (error) {
+            capturedPhoto.dispose();
+            throw error;
+          }
+        }).then(async ({ path: savedPath, photo: capturedPhoto }) => {
+          capturedPhoto.dispose();
+          return { path: savedPath };
+        });
         // VisionCamera v5 returns plain filesystem paths, React Native expects file:// URIs
         const uri = `file://${path}`;
+        await logCnibImageMetadata(diagnosticScanId, 'camera_capture_result', uri);
         setCapturedUri(uri);
-        photo.dispose();
       } else {
         throw new Error('PhotoOutput not available');
       }
     } catch (error) {
-      console.error('Capture error:', error);
-      Alert.alert('Erreur', 'Impossible de capturer la photo');
+      if (__DEV__) console.error('[CNIB-CAMERA] Capture failed:', error instanceof Error ? error.name : 'UnknownError');
+      onError('Impossible de capturer la photo. Réessayez ou utilisez le scanner documentaire.');
       setIsCapturing(false);
+      onClose();
     }
   };
 
-  // Process image when captured
-  useEffect(() => {
-    if (capturedUri && !croppedUri) {
-      processImage(capturedUri);
-    }
-
-    // Cleanup on unmount
-    return () => {
-      deleteCnibFile(capturedUri);
-      deleteCnibFile(croppedUri);
-    };
-  }, [capturedUri, croppedUri]);
-
-  const processImage = async (uri: string) => {
+  const processImage = useCallback(async (uri: string) => {
     setIsProcessing(true);
+    let boundedUri = uri;
 
     try {
+      if (Platform.OS === 'android') {
+        const prepared = await runCnibDiagnosticStage(diagnosticScanId, 'camera_bounded_decode', () => prepareCnibImage(uri));
+        boundedUri = prepared.uri;
+        await deleteCnibFile(prepared.thumbnailUri);
+        await deleteCnibFile(uri);
+      }
       // Get image dimensions
-      const dimensions = await new Promise<{ width: number; height: number }>(
+      const dimensions = await runCnibDiagnosticStage(diagnosticScanId, 'camera_read_dimensions', () => new Promise<{ width: number; height: number }>(
         (resolve, reject) => {
           Image.getSize(
-            uri,
+            boundedUri,
             (imageWidth, imageHeight) => resolve({ width: imageWidth, height: imageHeight }),
             reject
           );
         }
-      );
+      ));
 
       const { width: imageWidth, height: imageHeight } = dimensions;
 
@@ -138,47 +150,61 @@ export function CNIBCameraScreen({
       );
 
       // Crop the image
-      const croppedResult = await ImageEditor.cropImage(uri, {
-        offset: { x: cropRect.x, y: cropRect.y },
-        size: { width: cropRect.width, height: cropRect.height },
-      });
+      const croppedResult = await runCnibDiagnosticStage(diagnosticScanId, 'camera_crop', () =>
+        ImageEditor.cropImage(boundedUri, {
+          offset: { x: cropRect.x, y: cropRect.y },
+          size: { width: cropRect.width, height: cropRect.height },
+        })
+      );
+      await logCnibImageMetadata(diagnosticScanId, 'camera_cropped', croppedResult.uri);
 
-      // Resize the cropped image to max 2000px on the longest side
+      // Keep the crop within the shared OCR image bound.
       const maxDimension = Math.max(cropRect.width, cropRect.height);
-      const scale = maxDimension > 0 && maxDimension > 2000 ? 2000 / maxDimension : 1;
+      const scale = maxDimension > 0 && maxDimension > CNIB_MAX_LONG_SIDE ? CNIB_MAX_LONG_SIDE / maxDimension : 1;
       const targetWidth = Math.round(cropRect.width * scale);
       const targetHeight = Math.round(cropRect.height * scale);
 
-      const resizedUri = await safeResizeImage(
-        croppedResult.uri,
-        targetWidth,
-        targetHeight,
-        'JPEG',
-        85,
-        0,
-        undefined,
-        false,
-        {
-          mode: 'contain',
-          onlyScaleDown: true,
-        }
+      const resizedUri = await runCnibDiagnosticStage(diagnosticScanId, 'camera_resize', () =>
+        safeResizeImage(
+          croppedResult.uri,
+          targetWidth,
+          targetHeight,
+          'JPEG',
+          85,
+          0,
+          undefined,
+          false,
+          { mode: 'contain', onlyScaleDown: true }
+        )
       );
+      await logCnibImageMetadata(diagnosticScanId, 'camera_resized', resizedUri);
 
       // Clean up temporary cropped file and original capture
       deleteCnibFile(croppedResult.uri);
-      deleteCnibFile(uri);
+      deleteCnibFile(boundedUri);
 
       setCroppedUri(resizedUri);
       setIsProcessing(false);
       setIsCapturing(false);
     } catch (error) {
-      console.error('Process error:', error);
-      // Fallback: use original image
-      setCroppedUri(uri);
+      if (__DEV__) console.error('[CNIB-CAMERA] Image preparation failed:', error instanceof Error ? error.name : 'UnknownError');
+      await deleteCnibFile(boundedUri);
+      await deleteCnibFile(uri);
+      setCroppedUri(null);
       setIsProcessing(false);
       setIsCapturing(false);
+      onError('Image illisible ou mémoire insuffisante. Reprenez la photo ou utilisez le scanner documentaire.');
     }
-  };
+  }, [diagnosticScanId, onError]);
+
+  // Process image when captured and remove camera temporaries when replaced or closed.
+  useEffect(() => {
+    if (capturedUri && !croppedUri) processImage(capturedUri);
+    return () => {
+      deleteCnibFile(capturedUri);
+      deleteCnibFile(croppedUri);
+    };
+  }, [capturedUri, croppedUri, processImage]);
 
   const handleRetake = async () => {
     await deleteCnibFile(capturedUri);
@@ -188,9 +214,9 @@ export function CNIBCameraScreen({
     setIsCapturing(false);
   };
 
-  const handleValidate = () => {
+  const handleValidate = async () => {
     if (croppedUri) {
-      onCapture(croppedUri, face);
+      await onCapture(croppedUri, face);
       handleClose();
     }
   };

@@ -52,6 +52,9 @@ export async function purgeCnibCache(): Promise<void> {
       'temp-',           // Vision Camera temp files
       'IMG_',            // Camera images
       'cached-',         // Scanner cache
+      'cnib-scanner-',   // Bounded output from the document scanner
+      'VisionCamera_',   // Vision Camera fallback captures
+      'rn_image_picker_lib_temp_', // Gallery picker cache copies
     ];
 
     for (const file of files) {
@@ -69,6 +72,17 @@ export async function purgeCnibCache(): Promise<void> {
         }
       }
     }
+
+    const imageCacheDir = `${cacheDir}/cnib`;
+    try {
+      const imageFiles = await RNFS.fs.ls(imageCacheDir);
+      for (const file of imageFiles) {
+        try {
+          await RNFS.fs.unlink(`${imageCacheDir}/${file}`);
+        } catch { /* Startup cleanup is best effort. */ }
+      }
+      await RNFS.fs.unlink(imageCacheDir);
+    } catch { /* The folder is absent on a clean install. */ }
   } catch (error) {
     // Log only error type, not paths
     const errorMessage = error instanceof Error ? error.message : String(error);

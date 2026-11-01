@@ -41,5 +41,7 @@ export function mergeExtractions(
     numeroPiece: mergeField(a.numeroPiece, b.numeroPiece),
     dateDelivrance: mergeField(a.dateDelivrance, b.dateDelivrance),
     dateExpiration: mergeField(a.dateExpiration, b.dateExpiration),
+    sexe: a.sexe && b.sexe ? mergeField(a.sexe, b.sexe) : a.sexe || b.sexe,
+    taille: a.taille && b.taille ? mergeField(a.taille, b.taille) : a.taille || b.taille,
   };
 }

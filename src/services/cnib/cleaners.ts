@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
+import { AES_CARD_NUMBER_DIGITS } from './constants';
 
 dayjs.extend(customParseFormat);
 
@@ -89,10 +90,46 @@ export function cleanNumero(text: string | null): string | null {
 }
 
 /**
- * Finds all piece number candidates (Bxxxxxxxx format) in text.
- * Used for CIB-AES verso extraction.
+ * Finds full B-prefixed OCR candidates on printed AES verso lines.
+ * Lines containing machine-readable zone markers are excluded.
  */
-export function findNumeroCandidates(text: string): string[] {
-  const matches = text.match(/B\d{8}/gi) || [];
-  return matches.map((m) => m.toUpperCase());
+export interface AesNumberCandidate {
+  value: string;
+  digitCount: number;
+  confidence: 'high' | 'low';
+  frame?: { width: number; height: number; top: number; left: number };
+}
+
+/** Extracts complete B-prefixed runs; callers pass OCR lines to retain their coordinates. */
+export function findAesNumeroCandidates(lines: Array<{ text: string; frame?: AesNumberCandidate['frame'] }>): AesNumberCandidate[] {
+  const candidates: AesNumberCandidate[] = [];
+  const run = /(^|[^A-Z0-9])(B)((?:[0-9OILSB][ -]?)+)(?![A-Z0-9])/gi;
+
+  for (const line of lines) {
+    // Never interpret machine-readable text as the printed card number.
+    if (line.text.includes('<')) continue;
+    run.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = run.exec(line.text)) !== null) {
+      const digits = match[3]
+        .replace(/[ -]/g, '')
+        .toUpperCase()
+        .replace(/O/g, '0')
+        .replace(/[IL]/g, '1')
+        .replace(/S/g, '5')
+        .replace(/B/g, '8');
+      if (!/^\d+$/.test(digits)) continue;
+      candidates.push({
+        value: `B${digits}`,
+        digitCount: digits.length,
+        confidence: digits.length === AES_CARD_NUMBER_DIGITS ? 'high' : 'low',
+        frame: line.frame,
+      });
+    }
+  }
+
+  return candidates.sort((a, b) =>
+    (b.digitCount === AES_CARD_NUMBER_DIGITS ? 1 : 0) - (a.digitCount === AES_CARD_NUMBER_DIGITS ? 1 : 0) ||
+    (a.frame?.left ?? Number.MAX_SAFE_INTEGER) - (b.frame?.left ?? Number.MAX_SAFE_INTEGER)
+  );
 }

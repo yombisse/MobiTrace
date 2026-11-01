@@ -182,7 +182,7 @@ export function LoginScreen() {
 
           {/* Lien mot de passe oublié */}
           <TouchableOpacity onPress={() => navigation.navigate('ForgotPin' as never)}>
-            <Text style={styles.forgotPassword}>Mot de passe oublié ?</Text>
+            <Text style={[styles.forgotPassword, { color: colors.forest }]}>Mot de passe oublié ?</Text>
           </TouchableOpacity>
 
           {/* Bouton connexion */}
@@ -196,12 +196,12 @@ export function LoginScreen() {
 
           {/* Lien vers inscription */}
           <View style={styles.registerContainer}>
-            <Text style={styles.registerText}>Pas encore de compte ?</Text>
+            <Text style={[styles.registerText, { color: colors.inkFaint }]}>Pas encore de compte ?</Text>
             <TouchableOpacity
               onPress={() => navigation.navigate('Register' as never)}
               style={styles.registerLink}
             >
-              <Text style={styles.registerLinkText}>Créer un compte</Text>
+              <Text style={[styles.registerLinkText, { color: colors.forest }]}>Créer un compte</Text>
               <ArrowRight size={18} color={colors.forest} style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           </View>

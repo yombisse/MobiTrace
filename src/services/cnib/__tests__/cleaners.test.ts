@@ -1,4 +1,4 @@
-import { cleanName, cleanDate, cleanNumero, findNumeroCandidates } from '../cleaners';
+import { cleanName, cleanDate, cleanNumero } from '../cleaners';
 
 describe('cleaners', () => {
   describe('cleanName', () => {
@@ -87,17 +87,4 @@ describe('cleaners', () => {
     });
   });
 
-  describe('findNumeroCandidates', () => {
-    it('should find Bxxxxxxxx patterns', () => {
-      expect(findNumeroCandidates('B12345678 B87654321')).toEqual(['B12345678', 'B87654321']);
-    });
-
-    it('should be case insensitive', () => {
-      expect(findNumeroCandidates('b12345678')).toEqual(['B12345678']);
-    });
-
-    it('should return empty array if no matches', () => {
-      expect(findNumeroCandidates('No numbers here')).toEqual([]);
-    });
-  });
 });

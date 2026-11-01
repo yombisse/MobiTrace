@@ -120,7 +120,7 @@ export function CorrigerErreurScreen() {
           options={['Float', 'Cash', 'Les deux']}
           selectedIndex={soldeType === 'float' ? 0 : soldeType === 'cash' ? 1 : 2}
           onChange={(index) => setSoldeType(index === 0 ? 'float' : index === 1 ? 'cash' : 'les_deux')}
-          selectedColors={['#0E6B4F', '#C68A1A', '#6B7280']}
+          selectedColors={[colors.forest, colors.amber, colors.inkFaint]}
         />
 
         <View style={[styles.soldeBox, { backgroundColor: colors.background, borderColor: colors.line, marginTop: spacing.lg }]}>
@@ -159,14 +159,14 @@ export function CorrigerErreurScreen() {
         />
 
         {soldeType !== 'les_deux' && (
-          <View style={[styles.ecartBox, { backgroundColor: '#F6F7F4', marginTop: spacing.md }]}>
+          <View style={[styles.ecartBox, { backgroundColor: colors.surface, marginTop: spacing.md }]}>
             <Text style={[typography.caption, { color: colors.inkSoft }]}>
               Écart appliqué
             </Text>
             <Text style={[
               typography.h2, 
               { 
-                color: getEcart() >= 0 ? '#0E6B4F' : '#B3462C', 
+                color: getEcart() >= 0 ? colors.forestDeep : colors.brick,
                 fontWeight: '700' 
               }
             ]}>

@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { ExtractedField } from './types';
+import { NUMERO_PIECE_REGEX } from './constants';
 
 dayjs.extend(customParseFormat);
 
@@ -78,12 +79,7 @@ export function applyRules(result: {
   dateDelivrance: ExtractedField;
   dateExpiration: ExtractedField;
   numeroPiece: ExtractedField;
-}): void {
-  validateDateRules(
-    result.dateNaissance,
-    result.dateDelivrance,
-    result.dateExpiration
-  );
-
-  validateNumero(result.numeroPiece, /^B\d{8}$/);
+}, numeroRegex: RegExp = NUMERO_PIECE_REGEX): void {
+  validateDateRules(result.dateNaissance, result.dateDelivrance, result.dateExpiration);
+  validateNumero(result.numeroPiece, numeroRegex);
 }

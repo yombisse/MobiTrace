@@ -320,7 +320,7 @@ export function RegisterScreen() {
 
           {/* Lien vers connexion */}
           <View style={styles.loginContainer}>
-            <Text style={styles.loginText}>Déjà un compte ?</Text>
+            <Text style={[styles.loginText, { color: colors.inkFaint }]}>Déjà un compte ?</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Login' as never)}>
               <Text style={[styles.loginLinkText, { color: colors.forest }]}>Se connecter</Text>
             </TouchableOpacity>

@@ -85,7 +85,7 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
   };
 
   const renderSectionHeader = ({ section }: { section: SessionSection }) => (
-    <View style={[styles.sectionHeaderContainer, { backgroundColor: '#FFFFFF' }]}>
+    <View style={[styles.sectionHeaderContainer, { backgroundColor: colors.surface }]}>
       <Text style={[typography.h2, { color: colors.ink, fontWeight: '700' }]}>{section.title}</Text>
       <Text style={[typography.caption, { color: colors.inkFaint }]}>
         {section.data.length} session{section.data.length > 1 ? 's' : ''}
@@ -102,16 +102,16 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
         title={item.reseau.nom}
         subtitle={`${formatTime(item.ouverte_at)} → ${formatTime(item.cloturee_at)}`}
         trailingTop={
-          <View style={[styles.statusBadge, { backgroundColor: item.statut === 'cloturee' ? '#FEE2E2' : '#DCFCE7' }]}>
-            <Text style={[typography.micro, { color: item.statut === 'cloturee' ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
+          <View style={[styles.statusBadge, { backgroundColor: item.statut === 'cloturee' ? colors.brickSoft : colors.mint }]}>
+            <Text style={[typography.micro, { color: item.statut === 'cloturee' ? colors.brick : colors.forestDeep, fontWeight: '600' }]}>
               {item.statut === 'cloturee' ? 'Clôturée' : 'Ouverte'}
             </Text>
           </View>
         }
         trailingBottom={
           hasEcart ? (
-            <View style={[styles.ecartBadge, { backgroundColor: ecartTotal > 0 ? '#FEE2E2' : '#DCFCE7' }]}>
-              <Text style={[typography.micro, { color: ecartTotal > 0 ? '#DC2626' : '#16A34A', fontWeight: '600' }]}>
+            <View style={[styles.ecartBadge, { backgroundColor: ecartTotal > 0 ? colors.brickSoft : colors.mint }]}>
+              <Text style={[typography.micro, { color: ecartTotal > 0 ? colors.brick : colors.forestDeep, fontWeight: '600' }]}>
                 {ecartTotal > 0 ? '+' : ''}{formatAmount(ecartTotal)} FCFA
               </Text>
             </View>
@@ -160,7 +160,7 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
           contentContainerStyle={styles.listContent}
           stickySectionHeadersEnabled={true}
           showsVerticalScrollIndicator={false}
-          style={{ backgroundColor: '#FFFFFF' }}
+          style={{ backgroundColor: colors.surface }}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}

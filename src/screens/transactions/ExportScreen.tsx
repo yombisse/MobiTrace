@@ -129,7 +129,7 @@ export function ExportScreen() {
               </View>
             </View>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: colors.line }]} />
 
             <View style={styles.fieldRow}>
               <View style={[styles.fieldIcon, { backgroundColor: colors.forest + '15' }]}>
@@ -147,7 +147,7 @@ export function ExportScreen() {
               </View>
             </View>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: colors.line }]} />
 
             <View style={styles.fieldRow}>
               <View style={[styles.fieldIcon, { backgroundColor: colors.amberSoft }]}>
@@ -255,7 +255,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    backgroundColor: '#E5E7EB',
     marginVertical: 8,
   },
   errorCard: {

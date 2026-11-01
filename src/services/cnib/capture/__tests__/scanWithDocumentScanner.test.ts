@@ -1,5 +1,10 @@
 import { scanWithDocumentScanner } from '../scanWithDocumentScanner';
 
+jest.mock('react-native-blob-util', () => ({
+  __esModule: true,
+  default: { fs: { stat: jest.fn().mockResolvedValue({ size: 500000 }) } },
+}));
+
 // Mock the document scanner library
 jest.mock('@dariyd/react-native-document-scanner', () => ({
   launchScanner: jest.fn(),

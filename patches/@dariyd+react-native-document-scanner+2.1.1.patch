@@ -1,0 +1,173 @@
+diff --git a/node_modules/@dariyd/react-native-document-scanner/android/src/main/java/com/docscanner/DocumentScannerModule.java b/node_modules/@dariyd/react-native-document-scanner/android/src/main/java/com/docscanner/DocumentScannerModule.java
+--- a/node_modules/@dariyd/react-native-document-scanner/android/src/main/java/com/docscanner/DocumentScannerModule.java
++++ b/node_modules/@dariyd/react-native-document-scanner/android/src/main/java/com/docscanner/DocumentScannerModule.java
+@@ -255,6 +255,7 @@
+         WritableArray imagesArray = new WritableNativeArray();
+ 
+         // Process each scanned page
++        Activity currentActivity = getCurrentActivity();
+         GmsDocumentScanningResult.Page[] pages = result.getPages().toArray(new GmsDocumentScanningResult.Page[0]);
+         for (GmsDocumentScanningResult.Page page : pages) {
+             Uri imageUri = page.getImageUri();
+@@ -263,8 +264,17 @@
+                 if (imageObject != null) {
+                     imagesArray.pushMap(imageObject);
+                 }
++            } catch (OutOfMemoryError error) {
++                WritableMap errorResponse = new WritableNativeMap();
++                errorResponse.putBoolean("error", true);
++                errorResponse.putString("errorMessage", "Insufficient memory to prepare scanner image");
++                scannerCallback.invoke(errorResponse);
++                scannerCallback = null;
++                return;
+             } catch (Exception e) {
+                 Log.e(TAG, "Error processing image", e);
++            } finally {
++                deleteScannerSource(currentActivity, imageUri);
+             }
+         }
+ 
+@@ -336,23 +346,15 @@
+             return null;
+         }
+ 
+-        // Read the image
+-        InputStream inputStream = currentActivity.getContentResolver().openInputStream(imageUri);
+-        if (inputStream == null) {
+-            return null;
+-        }
+-
+-        byte[] imageBytes = readBytes(inputStream);
+-        inputStream.close();
+-
+-        // Decode bitmap to get dimensions
++        // Read bounds first, then decode only a power-of-two sample. Never buffer the
++        // original encoded image or create a full-resolution bitmap here.
+         android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+-        options.inJustDecodeBounds = false;
+-        Bitmap bitmap = android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.length, options);
+-
+-        if (bitmap == null) {
+-            return null;
++        options.inJustDecodeBounds = true;
++        try (InputStream boundsStream = currentActivity.getContentResolver().openInputStream(imageUri)) {
++            if (boundsStream == null) return null;
++            android.graphics.BitmapFactory.decodeStream(boundsStream, null, options);
+         }
++        if (options.outWidth <= 0 || options.outHeight <= 0) throw new IOException("Unreadable scanner image");
+ 
+         // Cap the long edge if the caller supplied maxWidth / maxHeight.
+         // Both are honored: the smaller scale factor wins so neither axis
+@@ -366,7 +368,41 @@
+         if (scannerOptions != null && scannerOptions.hasKey("maxHeight")) {
+             maxHeight = scannerOptions.getDouble("maxHeight");
+         }
+-        bitmap = resizeBitmapIfNeeded(bitmap, maxWidth, maxHeight);
++        double requestedSide = Math.max(maxWidth, maxHeight);
++        if (requestedSide <= 0) throw new IOException("A maximum image dimension is required");
++        int sampleSize = 1;
++        while (Math.max(options.outWidth, options.outHeight) / (sampleSize * 2) >= requestedSide) sampleSize *= 2;
++        options.inJustDecodeBounds = false;
++        options.inSampleSize = sampleSize;
++        options.inPreferredConfig = Bitmap.Config.RGB_565;
++        Bitmap bitmap;
++        try (InputStream imageStream = currentActivity.getContentResolver().openInputStream(imageUri)) {
++            if (imageStream == null) return null;
++            bitmap = android.graphics.BitmapFactory.decodeStream(imageStream, null, options);
++        } catch (OutOfMemoryError error) {
++            throw new IOException("Insufficient memory to prepare scanner image", error);
++        }
++        if (bitmap == null) throw new IOException("Unreadable scanner image");
++        int orientation = ExifInterface.ORIENTATION_NORMAL;
++        try (InputStream exifStream = currentActivity.getContentResolver().openInputStream(imageUri)) {
++            if (exifStream != null) orientation = new ExifInterface(exifStream).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
++        }
++        android.graphics.Matrix orientationMatrix = new android.graphics.Matrix();
++        switch (orientation) {
++            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: orientationMatrix.setScale(-1f, 1f); break;
++            case ExifInterface.ORIENTATION_ROTATE_180: orientationMatrix.setRotate(180f); break;
++            case ExifInterface.ORIENTATION_FLIP_VERTICAL: orientationMatrix.setScale(1f, -1f); break;
++            case ExifInterface.ORIENTATION_TRANSPOSE: orientationMatrix.setRotate(90f); orientationMatrix.postScale(-1f, 1f); break;
++            case ExifInterface.ORIENTATION_ROTATE_90: orientationMatrix.setRotate(90f); break;
++            case ExifInterface.ORIENTATION_TRANSVERSE: orientationMatrix.setRotate(270f); orientationMatrix.postScale(-1f, 1f); break;
++            case ExifInterface.ORIENTATION_ROTATE_270: orientationMatrix.setRotate(270f); break;
++        }
++        if (!orientationMatrix.isIdentity()) {
++            Bitmap oriented = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), orientationMatrix, true);
++            if (oriented != bitmap) bitmap.recycle();
++            bitmap = oriented;
++        }
++        bitmap = resizeBitmapIfNeeded(bitmap, maxWidth > 0 ? maxWidth : requestedSide, maxHeight > 0 ? maxHeight : requestedSide);
+ 
+         // Apply quality compression if needed
+         double quality = 1.0;
+@@ -374,20 +410,26 @@
+             quality = scannerOptions.getDouble("quality");
+         }
+ 
+-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+-        int qualityPercent = (int) (quality * 100);
+-        bitmap.compress(Bitmap.CompressFormat.JPEG, qualityPercent, outputStream);
+-        byte[] processedImageBytes = outputStream.toByteArray();
+-        outputStream.close();
+-
+-        // Save to cache directory
+-        String fileName = UUID.randomUUID().toString() + ".jpg";
++        // Write the already-sampled bitmap directly to disk. Do not create a second
++        // in-memory copy of the encoded image.
++        String fileName = "cnib-scanner-" + UUID.randomUUID().toString() + ".jpg";
+         File cacheDir = currentActivity.getCacheDir();
+         File imageFile = new File(cacheDir, fileName);
+-
+-        FileOutputStream fileOutputStream = new FileOutputStream(imageFile);
+-        fileOutputStream.write(processedImageBytes);
+-        fileOutputStream.close();
++        try (FileOutputStream fileOutputStream = new FileOutputStream(imageFile)) {
++            int qualityPercent = (int) (quality * 100);
++            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, qualityPercent, fileOutputStream)) {
++                throw new IOException("Unable to encode scanner image");
++            }
++        } catch (OutOfMemoryError error) {
++            imageFile.delete();
++            bitmap.recycle();
++            throw new IOException("Insufficient memory to encode scanner image", error);
++        } catch (IOException error) {
++            imageFile.delete();
++            bitmap.recycle();
++            throw error;
++        }
++        bitmap.recycle();
+ 
+         boolean includeExif = scannerOptions != null && scannerOptions.hasKey("includeExif") && scannerOptions.getBoolean("includeExif");
+ 
+@@ -419,7 +461,10 @@
+                 String base64 = Base64.encodeToString(finalBytes, Base64.NO_WRAP);
+                 imageObject.putString("base64", base64);
+             } else {
+-                String base64 = Base64.encodeToString(processedImageBytes, Base64.NO_WRAP);
++                InputStream rereadStream = new java.io.FileInputStream(imageFile);
++                byte[] finalBytes = readBytes(rereadStream);
++                rereadStream.close();
++                String base64 = Base64.encodeToString(finalBytes, Base64.NO_WRAP);
+                 imageObject.putString("base64", base64);
+             }
+         }
+@@ -531,4 +576,18 @@
+         }
+         return resized;
+     }
++
++    private void deleteScannerSource(Activity activity, Uri imageUri) {
++        try {
++            if (activity == null) return;
++            if ("file".equalsIgnoreCase(imageUri.getScheme())) {
++                String path = imageUri.getPath();
++                if (path != null) new File(path).delete();
++            } else {
++                activity.getContentResolver().delete(imageUri, null, null);
++            }
++        } catch (Exception ignored) {
++            // The result URI is temporary and owned by the scanner; cleanup is best effort.
++        }
++    }
+ }

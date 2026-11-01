@@ -6,6 +6,7 @@ export * from './templates';
 export * from './orientation';
 export * from './anchors';
 export * from './cleaners';
+export * from './aesRectoParser';
 export * from './rules';
 export * from './merge';
 export * from './CNIBExtractionService';

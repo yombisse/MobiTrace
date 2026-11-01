@@ -93,10 +93,10 @@ export function RechargerCaisseScreen() {
           options={['Recharger Float', 'Recharger Cash']}
           selectedIndex={isRechargerFloat ? 0 : 1}
           onChange={(index) => setRechargeType(index === 0 ? 'recharger_float' : 'recharger_cash')}
-          selectedColors={['#0E6B4F', '#C68A1A']}
+          selectedColors={[colors.forest, colors.amber]}
         />
 
-        <View style={[styles.instructionBox, { backgroundColor: '#F6F7F4', marginTop: spacing.lg }]}>
+        <View style={[styles.instructionBox, { backgroundColor: colors.surface, marginTop: spacing.lg }]}>
           <Text style={[typography.body, { color: colors.ink }]}>
             Indiquez ce que vous avez réellement reçu et donné — pas de signe à calculer, l'application gère cela.
           </Text>
@@ -123,12 +123,12 @@ export function RechargerCaisseScreen() {
         <View style={[styles.summaryBox, { backgroundColor: colors.background, borderColor: colors.line, marginTop: spacing.lg }]}>
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <View style={[styles.summaryIcon, { backgroundColor: '#E4F5EB' }]}>
-                <ArrowUp size={20} color="#0E6B4F" />
+              <View style={[styles.summaryIcon, { backgroundColor: colors.mint }]}>
+                <ArrowUp size={20} color={colors.forestDeep} />
               </View>
               <View style={styles.summaryText}>
                 <Text style={[typography.caption, { color: colors.inkSoft }]}>Float</Text>
-                <Text style={[typography.h2, { color: '#0E6B4F', fontWeight: '700' }]}>
+                <Text style={[typography.h2, { color: colors.forestDeep, fontWeight: '700' }]}>
                   {getVariationFloat()}
                 </Text>
               </View>
@@ -139,12 +139,12 @@ export function RechargerCaisseScreen() {
 
           <View style={styles.summaryRow}>
             <View style={styles.summaryItem}>
-              <View style={[styles.summaryIcon, { backgroundColor: '#F6E4DE' }]}>
-                <ArrowDown size={20} color="#B3462C" />
+              <View style={[styles.summaryIcon, { backgroundColor: colors.brickSoft }]}>
+                <ArrowDown size={20} color={colors.brick} />
               </View>
               <View style={styles.summaryText}>
                 <Text style={[typography.caption, { color: colors.inkSoft }]}>Cash</Text>
-                <Text style={[typography.h2, { color: '#B3462C', fontWeight: '700' }]}>
+                <Text style={[typography.h2, { color: colors.brick, fontWeight: '700' }]}>
                   {getVariationCash()}
                 </Text>
               </View>
@@ -205,7 +205,6 @@ const styles = StyleSheet.create({
   },
   summaryDivider: {
     height: 1,
-    backgroundColor: '#E7EBE6',
     marginVertical: 12,
   },
 });

@@ -120,7 +120,7 @@ export function CloturesEnAttenteScreen() {
                   </View>
                 </View>
 
-                <View style={styles.sessionFooter}>
+                <View style={[styles.sessionFooter, { borderTopColor: colors.line }]}>
                   <Text style={[typography.caption, { color: colors.inkSoft }]}>
                     Session ID: {session.session_id?.slice(0, 8)}...
                   </Text>
@@ -200,6 +200,5 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
   },
 });

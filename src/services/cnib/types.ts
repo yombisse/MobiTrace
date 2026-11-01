@@ -15,6 +15,8 @@ export interface CNIBExtractionResult {
   numeroPiece: ExtractedField;
   dateDelivrance: ExtractedField;
   dateExpiration: ExtractedField;
+  sexe?: ExtractedField;
+  taille?: ExtractedField;
 }
 
 export class ExtractionError extends Error {
