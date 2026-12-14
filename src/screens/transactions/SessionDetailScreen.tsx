@@ -34,12 +34,13 @@ export function SessionDetailScreen() {
     return Math.abs(amount).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   };
 
-  const formatTime = (dateString: string): string => {
-    return dayjs(dateString).format('HH:mm');
-  };
-
   const formatDate = (dateString: string): string => {
     return dayjs(dateString).format('DD MMM YYYY');
+  };
+
+  const formatDateTime = (dateString: string): string => {
+    const formatted = dayjs(dateString).format('dddd D MMMM YYYY [à] HH:mm');
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
   };
 
   const handleExportPdf = async () => {
@@ -180,13 +181,13 @@ export function SessionDetailScreen() {
           <View style={styles.row}>
             <Text style={[typography.caption, { color: colors.inkSoft }]}>Ouverture</Text>
             <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {formatTime(session.ouverte_at)}
+              {formatDateTime(session.ouverte_at)}
             </Text>
           </View>
           <View style={styles.row}>
             <Text style={[typography.caption, { color: colors.inkSoft }]}>Clôture</Text>
             <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
-              {session.cloturee_at ? formatTime(session.cloturee_at) : '-'}
+              {session.cloturee_at ? formatDateTime(session.cloturee_at) : '-'}
             </Text>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, SectionList, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
@@ -22,9 +22,18 @@ interface SessionsListProps {
 
 export function SessionsList({ searchQuery = '' }: SessionsListProps) {
   const navigation = useNavigation();
-  const { colors, spacing, typography } = useTheme();
+  const { colors, typography } = useTheme();
   
-  const { data, isLoading, isError, refetch, isRefetching } = useSessionsHistory({ limit: 20 });
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useSessionsHistory({ limit: 20 });
 
   const flatSessions = useMemo(() => {
     return data?.pages.flatMap((page) => page.sessions) || [];
@@ -161,6 +170,17 @@ export function SessionsList({ searchQuery = '' }: SessionsListProps) {
           stickySectionHeadersEnabled={true}
           showsVerticalScrollIndicator={false}
           style={{ backgroundColor: colors.surface }}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) {
+              fetchNextPage();
+            }
+          }}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={
+            isFetchingNextPage
+              ? <ActivityIndicator style={styles.footerLoader} color={colors.forest} />
+              : undefined
+          }
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
@@ -196,4 +216,5 @@ const styles = StyleSheet.create({
   errorContainer: { paddingHorizontal: 16, paddingVertical: 16 },
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 48 },
   listContent: { paddingBottom: 100 },
+  footerLoader: { marginVertical: 16 },
 });

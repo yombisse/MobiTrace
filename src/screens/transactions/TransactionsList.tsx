@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { View, Text, SectionList, ActivityIndicator, StyleSheet, TextInput, Pressable, Alert, Linking, BackHandler, RefreshControl } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { CommonActions, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { Button } from '../../components/ui/Button';
 import { ListItem } from '../../components/ui/ListItem';
@@ -17,6 +17,8 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 import { Transaction } from '../../api/types';
 import { ModifierTransactionBottomSheet } from '../../components/ModifierTransactionBottomSheet';
+import { TransactionChoiceModal } from '../../components/feature/TransactionChoiceModal';
+import type { TransactionEntryMode } from '../../components/feature/TransactionChoiceModal';
 
 dayjs.locale('fr');
 
@@ -27,14 +29,25 @@ interface TransactionSection {
   total: number;
 }
 
-export function TransactionsList() {
+interface TransactionsListProps {
+  route?: {
+    params?: {
+      successToastKey?: number;
+      successToastMessage?: string;
+    };
+  };
+}
+
+export function TransactionsList({ route }: TransactionsListProps) {
   const navigation = useNavigation();
   const { colors, spacing, typography } = useTheme();
   const [telephone, setTelephone] = useState('');
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [showModifySheet, setShowModifySheet] = useState(false);
+  const [showTransactionChoice, setShowTransactionChoice] = useState(false);
   const [viewMode, setViewMode] = useState<'transactions' | 'sessions'>('transactions');
+  const [successToast, setSuccessToast] = useState('');
   
   const {
     appliedFilters,
@@ -53,6 +66,21 @@ export function TransactionsList() {
   } = useTransactionFilters();
 
   const { data: reseaux } = useReseaux();
+  const successToastKey = route?.params?.successToastKey;
+  const successToastMessage = route?.params?.successToastMessage;
+
+  useEffect(() => {
+    if (!successToastKey) return;
+    setSuccessToast(successToastMessage || 'Transaction enregistrée');
+    const timeout = setTimeout(() => {
+      setSuccessToast('');
+      navigation.dispatch(CommonActions.setParams({
+        successToastKey: undefined,
+        successToastMessage: undefined,
+      }));
+    }, 2500);
+    return () => clearTimeout(timeout);
+  }, [navigation, successToastKey, successToastMessage]);
 
   const apiParams = toApiParams();
 
@@ -251,8 +279,9 @@ export function TransactionsList() {
     refetch();
   };
 
-  const handleManualEntry = () => {
-    (navigation.navigate as any)('NewTransaction');
+  const handleTransactionModeSelect = (mode: TransactionEntryMode) => {
+    setShowTransactionChoice(false);
+    (navigation.navigate as any)('NewTransaction', { mode });
   };
 
   if (isLoading) {
@@ -423,10 +452,16 @@ export function TransactionsList() {
 
       {viewMode === 'transactions' && (
         <FloatingActionButton
-          onPress={handleManualEntry}
+          onPress={() => setShowTransactionChoice(true)}
           icon={<Plus size={24} color={colors.surface} />}
         />
       )}
+
+      <TransactionChoiceModal
+        visible={showTransactionChoice}
+        onClose={() => setShowTransactionChoice(false)}
+        onSelect={handleTransactionModeSelect}
+      />
 
       {selectedTransaction && (
         <TransactionDetailModal
@@ -458,6 +493,17 @@ export function TransactionsList() {
         visible={showExportModal}
         onClose={() => setShowExportModal(false)}
       />
+
+      {successToast ? (
+        <View
+          accessibilityRole="alert"
+          style={[styles.successToast, { backgroundColor: colors.forestDeep }]}
+        >
+          <Text style={[typography.body, { color: colors.surface, fontWeight: '600' }]}>
+            {successToast}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -572,4 +618,13 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 48 },
   listContent: { paddingBottom: 100 },
   footerContainer: { alignItems: 'center', paddingVertical: 16 },
+  successToast: {
+    position: 'absolute',
+    bottom: 88,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
+    elevation: 5,
+  },
 });

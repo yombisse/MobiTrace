@@ -1,7 +1,15 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Vibration, Animated } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  Vibration,
+  View,
+} from 'react-native';
 import { useTheme } from '../../theme';
-import { Fingerprint } from 'lucide-react-native';
+import { Check, Hand } from 'lucide-react-native';
 
 interface ClientConsentButtonProps {
   onConfirm: () => void;
@@ -15,132 +23,91 @@ export function ClientConsentButton({
   isLoading = false,
 }: ClientConsentButtonProps) {
   const { colors, spacing, typography } = useTheme();
-  const [progress, setProgress] = useState(0);
-  const [isScanning, setIsScanning] = useState(false);
-  const scanLineY = useRef(new Animated.Value(0));
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isHolding, setIsHolding] = useState(false);
+  const progress = useRef(new Animated.Value(0)).current;
+  const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => () => animationRef.current?.stop(), []);
+
+  const resetHold = () => {
+    animationRef.current?.stop();
+    animationRef.current = null;
+    progress.setValue(0);
+    setIsHolding(false);
+  };
 
   const handlePressIn = () => {
-    console.log('handlePressIn called');
-    if (disabled || isLoading) {
-      console.log('Disabled or isLoading, returning');
-      return;
-    }
+    if (disabled || isLoading) return;
 
-    console.log('Starting scan');
-    setIsScanning(true);
-    setProgress(0);
-    let startTime = Date.now();
+    setIsHolding(true);
+    progress.setValue(0);
+    animationRef.current = Animated.timing(progress, {
+      toValue: 1,
+      duration: 1200,
+      useNativeDriver: false,
+    });
+    animationRef.current.start(({ finished }) => {
+      animationRef.current = null;
+      setIsHolding(false);
+      if (!finished) return;
 
-    // Animation de la ligne de scan
-    const scanAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(scanLineY.current, {
-          toValue: 100,
-          duration: 800,
-          useNativeDriver: false,
-        }),
-        Animated.timing(scanLineY.current, {
-          toValue: 0,
-          duration: 800,
-          useNativeDriver: false,
-        }),
-      ])
-    );
-    scanAnimation.start();
-
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const newProgress = Math.min(elapsed / 1000, 1);
-      setProgress(newProgress);
-      console.log('Progress:', newProgress);
-
-      if (newProgress < 1) {
-        requestAnimationFrame(animate);
-      }
-    };
-
-    animate();
-
-    timerRef.current = setTimeout(() => {
-      console.log('Scan complete, calling onConfirm');
-      scanAnimation.stop();
-      try {
-        Vibration.vibrate([50, 100, 50]);
-      } catch (err) {
-        console.log('Vibration failed, but continuing:', err);
-      }
-      setProgress(0);
-      setIsScanning(false);
+      Vibration.vibrate(45);
       onConfirm();
-    }, 1000);
+    });
   };
 
-  const handlePressOut = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    scanLineY.current.stopAnimation();
-    setProgress(0);
-    setIsScanning(false);
-  };
+  const progressWidth = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
 
   return (
     <View style={styles.container}>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Maintenir pour confirmer le consentement du client"
+        accessibilityHint="Maintenez le bouton jusqu’à la fin de la progression."
+        accessibilityState={{ disabled: disabled || isLoading }}
         onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
+        onPressOut={resetHold}
         disabled={disabled || isLoading}
-        style={styles.pressableArea}
+        style={({ pressed }) => [
+          styles.button,
+          { backgroundColor: colors.forest },
+          (disabled || isLoading) && styles.disabled,
+          pressed && !disabled && !isLoading && styles.pressed,
+        ]}
       >
-        <View style={[styles.fingerprintContainer, { borderColor: isScanning ? colors.forest : colors.line }]}>
-          <View style={[styles.fingerprintBg, { backgroundColor: colors.background }]}>
-            <Fingerprint 
-              size={64} 
-              color={isScanning ? colors.forest : colors.inkSoft} 
-              style={[
-                styles.fingerprintIcon,
-                isScanning && { opacity: 0.5 + progress * 0.5 }
-              ]}
-            />
-            
-            {/* Ligne de scan animée */}
-            {isScanning && (
-              <Animated.View
-                style={[
-                  styles.scanLine,
-                  {
-                    backgroundColor: colors.forest,
-                    top: scanLineY.current.interpolate({
-                      inputRange: [0, 100],
-                      outputRange: ['0%', '100%'],
-                    }),
-                  },
-                ]}
-              />
-            )}
-
-            {/* Cercle de progression */}
-            {isScanning && (
-              <View style={[styles.progressRing, { borderColor: colors.forest }]}>
-                <View 
-                  style={[
-                    styles.progressFill,
-                    { 
-                      backgroundColor: colors.forest,
-                      transform: [{ rotate: `${progress * 360}deg` }]
-                    }
-                  ]}
-                />
-              </View>
-            )}
-          </View>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.progressFill,
+            {
+              width: progressWidth,
+              backgroundColor: colors.forestDeep,
+            },
+          ]}
+        />
+        <View style={styles.buttonContent}>
+          {isLoading ? (
+            <ActivityIndicator size="small" color={colors.surface} />
+          ) : isHolding ? (
+            <Check size={19} color={colors.surface} />
+          ) : (
+            <Hand size={19} color={colors.surface} />
+          )}
+          <Text style={[typography.body, styles.buttonLabel, { color: colors.surface }]}>
+            {isLoading
+              ? 'Enregistrement...'
+              : isHolding
+                ? 'Continuez à maintenir...'
+                : 'Maintenir pour confirmer'}
+          </Text>
         </View>
       </Pressable>
 
-      <Text style={[typography.caption, { color: colors.inkSoft, marginTop: spacing.sm, textAlign: 'center' }]}>
-        {isLoading ? 'Confirmation en cours...' : isScanning ? 'Scan biométrique en cours...' : 'Maintenez l\'appui pour scanner'}
+      <Text style={[typography.micro, { color: colors.inkSoft, marginTop: spacing.sm }]}>
+        Maintenez pendant un instant pour confirmer l’accord du client.
       </Text>
     </View>
   );
@@ -149,61 +116,36 @@ export function ClientConsentButton({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    paddingVertical: 16,
+    gap: 2,
   },
-  pressableArea: {
-    alignItems: 'center',
-  },
-  fingerprintContainer: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  fingerprintBg: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
+  button: {
+    width: '100%',
+    minHeight: 54,
+    borderRadius: 15,
     overflow: 'hidden',
-  },
-  fingerprintIcon: {
-    zIndex: 1,
-  },
-  scanLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 2,
-    zIndex: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  progressRing: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 3,
-    zIndex: 0,
+    justifyContent: 'center',
   },
   progressFill: {
     position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 3,
-    borderTopColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderLeftColor: 'transparent',
-    zIndex: 0,
+    left: 0,
+    top: 0,
+    bottom: 0,
+  },
+  buttonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+  },
+  buttonLabel: {
+    fontWeight: '700',
+  },
+  disabled: {
+    opacity: 0.6,
+  },
+  pressed: {
+    opacity: 0.92,
   },
 });

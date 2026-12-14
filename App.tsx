@@ -41,7 +41,7 @@ function App() {
                   backgroundColor:
                     statusBarBackground ?? (isDarkMode ? '#141B18' : '#F6F7F4'),
                 }}
-                edges={['top']}
+                edges={['top', 'bottom']}
               >
                 <StatusBar
                   barStyle={statusBarStyle ?? (isDarkMode ? 'light-content' : 'dark-content')}

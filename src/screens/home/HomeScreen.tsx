@@ -2,13 +2,12 @@ import React, { useRef, useState } from 'react';
 import { View, ScrollView, StyleSheet, Text, ActivityIndicator, Pressable, RefreshControl, Dimensions, Image, StatusBar } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
-import { Button } from '../../components/ui/Button';
 import { OuvrirCaisseBottomSheet, CloturerCaisseBottomSheet, AjusterCaisseBottomSheet } from '../../components/modals';
 import { useDashboardSummary } from '../../hooks/useDashboardSummary';
 import { useCaisseDashboard } from '../../hooks/useCaisseDashboard';
 import { useSessionStore } from '../../store/useSessionStore';
 import { useStatusBarStore } from '../../store/useStatusBarStore';
-import { Plus, ArrowUp, ArrowDown, Eye, EyeOff, Calendar, ChevronRight, CheckCircle, Circle, BarChart3, Wallet, XCircle } from 'lucide-react-native';
+import { Plus, Camera, Image as ImageIcon, ArrowUp, ArrowDown, Eye, EyeOff, Calendar, ChevronRight, CheckCircle, Circle, BarChart3, Wallet, XCircle } from 'lucide-react-native';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 
@@ -50,6 +49,13 @@ export function HomeScreen() {
   const handleRefresh = () => {
     refetchDashboard();
     refetchCaisse();
+  };
+
+  const handleNewTransaction = (mode: 'manual' | 'scan' | 'gallery') => {
+    (navigation as any).navigate('Transactions', {
+      screen: 'NewTransaction',
+      params: { mode },
+    });
   };
 
   const handleReseauPress = (reseau: any) => {
@@ -215,17 +221,37 @@ export function HomeScreen() {
   const renderActionButtons = () => (
     <View style={[styles.actionButtonsContainer, { paddingHorizontal: 24 }]}>
       <View style={styles.actionButtonsRow}>
-        <Pressable
-          style={[styles.actionButtonPrimary, { backgroundColor: colors.amber }]}
-          onPress={() => (navigation as any).navigate('Transactions', { screen: 'NewTransaction' })}
-        >
-          <View style={styles.actionButtonIcon}>
-            <Plus size={20} color={colors.surface} />
-          </View>
-          <Text style={[typography.body, { color: colors.surface, fontWeight: '600', marginTop: 6 }]}>
+        <View style={[styles.actionButtonPrimary, { backgroundColor: colors.amber }]}>
+          <Text style={[typography.body, { color: colors.surface, fontWeight: '600' }]}>
             Nouvelle transaction
           </Text>
-        </Pressable>
+          <View style={styles.transactionModeActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Nouvelle transaction manuelle"
+              onPress={() => handleNewTransaction('manual')}
+              style={styles.transactionModeButton}
+            >
+              <Plus size={20} color={colors.surface} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Scanner une pièce pour une transaction"
+              onPress={() => handleNewTransaction('scan')}
+              style={styles.transactionModeButton}
+            >
+              <Camera size={20} color={colors.surface} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choisir une pièce dans la galerie"
+              onPress={() => handleNewTransaction('gallery')}
+              style={styles.transactionModeButton}
+            >
+              <ImageIcon size={20} color={colors.surface} />
+            </Pressable>
+          </View>
+        </View>
         <Pressable
           style={[styles.actionButtonSecondary, { backgroundColor: colors.surface }]}
           onPress={() => (navigation as any).navigate('Transactions', { screen: 'TransactionsList' })}
@@ -294,14 +320,6 @@ export function HomeScreen() {
           <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 8, textAlign: 'center' }]}>
             Commencez par créer votre première transaction
           </Text>
-          <View style={{ marginTop: 24 }}>
-            <Button
-              variant="primary"
-              label="Nouvelle transaction"
-              onPress={() => (navigation as any).navigate('Transactions', { screen: 'NewTransaction' })}
-              iconLeft={<Plus size={20} color={colors.surface} />}
-            />
-          </View>
         </View>
       );
     }
@@ -614,7 +632,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     padding: 12,
-    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -639,6 +657,20 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  transactionModeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  transactionModeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionHeader: {
     flexDirection: 'row',

@@ -10,7 +10,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({ title, onBack, rightActions }: AppHeaderProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+  const { colors, spacing, typography } = useTheme();
 
   return (
     <View
@@ -28,6 +28,8 @@ export function AppHeader({ title, onBack, rightActions }: AppHeaderProps) {
       <View style={styles.leftContainer}>
         {onBack && (
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retour"
             onPress={onBack}
             style={({ pressed }) => [
               styles.backButton,
@@ -79,11 +81,15 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   leftContainer: {
-    width: 40,
+    width: 44,
+    minHeight: 44,
     justifyContent: 'center',
   },
   backButton: {
-    padding: 4,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   titleContainer: {
     flex: 1,

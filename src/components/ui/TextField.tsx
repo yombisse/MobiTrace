@@ -31,6 +31,9 @@ interface TextFieldProps {
   multiline?: boolean;
   numberOfLines?: number;
   editable?: boolean;
+  extracted?: boolean;
+  inputHeight?: number;
+  inputRadius?: number;
   textStyle?: any;
   // react-hook-form props
   name?: FieldPath<FieldValues>;
@@ -60,6 +63,9 @@ export function TextField({
   multiline = false,
   numberOfLines,
   editable = true,
+  extracted = false,
+  inputHeight = 52,
+  inputRadius = 14,
   textStyle,
   name,
   control,
@@ -67,7 +73,7 @@ export function TextField({
   mask,
   ...textInputProps
 }: TextFieldProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+  const { colors, spacing, typography } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -82,7 +88,8 @@ export function TextField({
 
   const getBorderColor = () => {
     if (error) return colors.brick;
-    if (isFocused) return colors.forest;
+    if (isFocused) return extracted ? '#0E7A4F' : colors.forest;
+    if (extracted) return '#0E7A4F';
     return colors.line;
   };
 
@@ -100,9 +107,9 @@ export function TextField({
         borderWidth: 1.5,
         paddingHorizontal: spacing.md,
         paddingVertical: multiline ? spacing.md : 0,
-        height: multiline ? 'auto' : 52,
+        height: multiline ? 'auto' : inputHeight,
         borderColor: getBorderColor(),
-        borderRadius: 14,
+        borderRadius: inputRadius,
         backgroundColor: colors.surface,
         opacity: editable ? 1 : 0.6,
       }}
@@ -188,13 +195,13 @@ export function TextField({
       )}
       {badge && !multiline && (
         <View style={{
-          backgroundColor: colors.line,
+          backgroundColor: extracted ? '#E3F2EA' : colors.line,
           paddingHorizontal: 8,
           paddingVertical: 4,
           borderRadius: 8,
           marginLeft: spacing.sm,
         }}>
-          <Text style={[typography.micro, { color: colors.inkSoft, fontWeight: '600' }]}>
+          <Text style={[typography.micro, { color: extracted ? '#0E7A4F' : colors.inkSoft, fontWeight: '600' }]}>
             {badge}
           </Text>
         </View>

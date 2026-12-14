@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet, Text, ActivityIndicator, RefreshControl } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { View, ScrollView, StyleSheet, Text, ActivityIndicator, RefreshControl, Pressable } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../theme';
 import { AppHeader } from '../../components/layout/AppHeader';
 import { CloturerCaisseBottomSheet } from '../../components/modals';
@@ -19,13 +19,13 @@ interface CaisseSession {
   };
   statut: 'ouverte' | 'cloturee' | 'inexistante';
   session_id: string | null;
-  created_at?: string;
+  date?: string;
 }
 
 export function CloturesEnAttenteScreen() {
   const navigation = useNavigation();
-  const { colors, spacing, typography } = useTheme();
-  const { data: caisseData, sessionsEnAttente, isLoading, refetch } = useCaisseDashboard();
+  const { colors, typography } = useTheme();
+  const { sessionsEnAttente, isLoading, refetch } = useCaisseDashboard();
   const [selectedSession, setSelectedSession] = useState<CaisseSession | null>(null);
   const [showClotureSheet, setShowClotureSheet] = useState(false);
 
@@ -93,8 +93,12 @@ export function CloturesEnAttenteScreen() {
         ) : (
           <View style={styles.sessionList}>
             {sessionsEnAttente.map((session) => (
-              <View
+              <Pressable
                 key={session.session_id || session.reseau.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Clôturer la session ${session.reseau.nom}`}
+                disabled={session.statut !== 'ouverte' || !session.session_id}
+                onPress={() => handleSessionPress(session)}
                 style={[styles.sessionCard, { backgroundColor: colors.surface, borderColor: colors.line }]}
               >
                 <View style={styles.sessionHeader}>
@@ -103,7 +107,7 @@ export function CloturesEnAttenteScreen() {
                       {session.reseau.nom}
                     </Text>
                     <Text style={[typography.caption, { color: colors.inkSoft, marginTop: 4 }]}>
-                      {formatDate(session.created_at)}
+                      {formatDate(session.date)}
                     </Text>
                   </View>
                   <View style={[
@@ -124,8 +128,13 @@ export function CloturesEnAttenteScreen() {
                   <Text style={[typography.caption, { color: colors.inkSoft }]}>
                     Session ID: {session.session_id?.slice(0, 8)}...
                   </Text>
+                  {session.statut === 'ouverte' && !!session.session_id && (
+                    <Text style={[typography.caption, { color: colors.forestDeep, marginTop: 8 }]}>
+                      Appuyez pour clôturer cette session
+                    </Text>
+                  )}
                 </View>
-              </View>
+              </Pressable>
             ))}
           </View>
         )}

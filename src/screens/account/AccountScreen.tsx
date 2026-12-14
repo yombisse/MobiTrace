@@ -4,7 +4,7 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { StatusBar } from 'react-native';
 import { useTheme } from '../../theme';
 import { useSessionStore } from '../../store/useSessionStore';
-import { Button, Avatar } from '../../components/ui';
+import { Avatar } from '../../components/ui';
 import { ProfilePhotoPicker } from '../../components/feature';
 import { ChangePasswordModal } from '../../components/modals';
 import AuthService from '../../services/AuthService';
@@ -17,8 +17,8 @@ export function AccountScreen() {
   const navigation = useNavigation();
   const isFocused = useIsFocused();
   const setStatusBar = useStatusBarStore((state) => state.setStatusBar);
-  const { colors, typography, spacing } = useTheme();
-  const { agent, user, logout } = useSessionStore();
+  const { colors, typography } = useTheme();
+  const { agent, logout, updateUser } = useSessionStore();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const [userDetails, setUserDetails] = useState<UserType | null>(null);
   const [isLoadingUser, setIsLoadingUser] = useState(true);
@@ -111,6 +111,7 @@ export function AccountScreen() {
         photo: editedPhoto || null,
       });
       setUserDetails(updatedUser);
+      updateUser(updatedUser);
       setEditedPhoto('');
       setIsEditing(false);
       Alert.alert('Succès', 'Profil mis à jour avec succès');
@@ -120,15 +121,6 @@ export function AccountScreen() {
     } finally {
       setIsSaving(false);
     }
-  };
-
-  const getAbbreviatedName = (fullName: string | undefined) => {
-    if (!fullName) return '';
-    const parts = fullName.split(' ');
-    if (parts.length >= 2) {
-      return `${parts[0]} ${parts[1].charAt(0)}.`;
-    }
-    return fullName;
   };
 
   const getInitials = (fullName: string | undefined) => {

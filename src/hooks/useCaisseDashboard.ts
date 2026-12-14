@@ -1,18 +1,7 @@
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import CaisseService, { CaisseSolde, CaisseSession } from '../services/CaisseService';
+import CaisseService from '../services/CaisseService';
 import { useMesReseaux } from './useReseaux';
-
-interface CombinedCaisseData {
-  reseau: {
-    id: string;
-    nom: string;
-    code: string;
-  };
-  solde_float: number;
-  solde_cash: number;
-  session: CaisseSession | null;
-}
 
 export function useCaisseDashboard() {
   const queryClient = useQueryClient();
@@ -56,9 +45,9 @@ export function useCaisseDashboard() {
     const today = new Date().toISOString().split('T')[0];
     
     return sessions.filter((session) => {
-      const sessionDate = session.created_at?.split('T')[0];
+      const sessionDate = session.date?.split('T')[0];
       return (
-        (session.statut === 'cloturee' || session.statut === 'ouverte') &&
+        session.statut === 'ouverte' &&
         sessionDate &&
         sessionDate < today
       );

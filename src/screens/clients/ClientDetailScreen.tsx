@@ -39,7 +39,7 @@ type RootStackNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 export function ClientDetailScreen() {
   const navigation = useNavigation<ClientsStackNavigationProp | RootStackNavigationProp>();
   const route = useRoute<ClientDetailRouteProp>();
-  const { colors, typography, spacing } = useTheme();
+  const { colors, typography } = useTheme();
   const { clientId } = route.params;
 
   const [client, setClient] = useState<Client | null>(null);
@@ -93,7 +93,7 @@ export function ClientDetailScreen() {
     };
   };
 
-  const fetchClientDetails = async (refresh: boolean = false) => {
+  const fetchClientDetails = useCallback(async (refresh: boolean = false) => {
     try {
       if (refresh) {
         setIsRefreshing(true);
@@ -110,15 +110,13 @@ export function ClientDetailScreen() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, [clientId]);
 
-  const fetchClientTransactions = async (pageNum: number = 1, refresh: boolean = false) => {
+  const fetchClientTransactions = useCallback(async (pageNum: number = 1, refresh: boolean = false) => {
     try {
-      if (pageNum === 1 && !refresh) {
-        setIsLoadingMore(true);
-      }
+      if (!refresh) setIsLoadingMore(true);
 
-      const response = await ClientService.getClientTransactions(clientId, 20);
+      const response = await ClientService.getClientTransactions(clientId, 20, pageNum);
 
       if (pageNum === 1 || refresh) {
         setTransactions(response.transactions);
@@ -134,18 +132,18 @@ export function ClientDetailScreen() {
     } finally {
       setIsLoadingMore(false);
     }
-  };
+  }, [clientId]);
 
   const handleRefresh = useCallback(() => {
     fetchClientDetails(true);
     fetchClientTransactions(1, true);
-  }, [clientId]);
+  }, [fetchClientDetails, fetchClientTransactions]);
 
   const handleLoadMore = useCallback(() => {
     if (!isLoadingMore && hasNextPage) {
       fetchClientTransactions(page + 1, false);
     }
-  }, [page, hasNextPage, isLoadingMore, clientId]);
+  }, [page, hasNextPage, isLoadingMore, fetchClientTransactions]);
 
   const handleCallPress = () => {
     if (client?.telephone) {
@@ -176,7 +174,7 @@ export function ClientDetailScreen() {
   useEffect(() => {
     fetchClientDetails();
     fetchClientTransactions(1);
-  }, [clientId]);
+  }, [fetchClientDetails, fetchClientTransactions]);
 
   if (isLoading) {
     return (
@@ -425,6 +423,19 @@ export function ClientDetailScreen() {
                 <View style={styles.loadingMore}>
                   <ActivityIndicator size="small" color={colors.forest} />
                 </View>
+              )}
+
+              {hasNextPage && !isLoadingMore && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Charger plus de transactions"
+                  style={[styles.newTransactionButton, { backgroundColor: colors.surface, borderColor: colors.line }]}
+                  onPress={handleLoadMore}
+                >
+                  <Text style={[typography.body, { color: colors.ink, fontWeight: '600' }]}>
+                    Charger plus de transactions
+                  </Text>
+                </Pressable>
               )}
 
               <Pressable

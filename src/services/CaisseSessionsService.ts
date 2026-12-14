@@ -29,6 +29,7 @@ export interface HistoriqueParams {
   date_start?: string;
   date_end?: string;
   limit?: number;
+  offset?: number;
 }
 
 // Types pour le bilan de session
@@ -112,6 +113,7 @@ class CaisseSessionsService {
     if (params.date_start) queryParams.append('date_start', params.date_start);
     if (params.date_end) queryParams.append('date_end', params.date_end);
     if (params.limit) queryParams.append('limit', params.limit.toString());
+    if (params.offset !== undefined) queryParams.append('offset', params.offset.toString());
 
     const url = `/caisse/sessions/historique${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
     

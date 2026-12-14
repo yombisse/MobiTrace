@@ -8,6 +8,9 @@ import { applyRules, validateNumero } from './rules';
 import { mergeExtractions } from './merge';
 import { AES_CARD_NUMBER_REGEX, NUMERO_PIECE_REGEX } from './constants';
 import { parseAesRecto } from './aesRectoParser';
+import { parseAesVerso } from './aesVersoParser';
+import { parseCnibRecto } from './cnibRectoParser';
+import { parseCnibVerso } from './cnibVersoParser';
 import { logCnibOcrLines } from './ocrDebug';
 
 /**
@@ -30,7 +33,7 @@ async function extractFromSide(
 
     // Detect card type from header (first few lines)
     let detectedCardType: 'CNIB' | 'CIB-AES' | null = null;
-    for (let i = 0; i < Math.min(5, lines.length); i++) {
+    for (let i = 0; i < lines.length; i++) {
       const detected = detectCardType(lines[i].text);
       if (detected) {
         detectedCardType = detected;
@@ -38,22 +41,28 @@ async function extractFromSide(
       }
     }
 
-    const cardType = detectedCardType || typeHint;
+    const cardType = typeHint || detectedCardType;
     logCnibOcrLines(scanId, side, detectedCardType, cardType, lines);
 
     // Extract NOM, PRENOMS, DATE_NAISSANCE using regex (ONLY these three fields)
-    const nomResult = extractNomRegex(lines);
-    const prenomsResult = extractPrenomsRegex(lines);
-    const dateNaissanceResult = extractDateNaissanceRegex(lines);
+    const isAesVerso = cardType === 'CIB-AES' && side === 'verso';
+    const isCnibVerso = cardType === 'CNIB' && side === 'verso';
+    const skipFrontParsers = isAesVerso || isCnibVerso;
+    const nomResult = skipFrontParsers ? null : extractNomRegex(lines);
+    const prenomsResult = skipFrontParsers ? null : extractPrenomsRegex(lines);
+    const dateNaissanceResult = skipFrontParsers ? null : extractDateNaissanceRegex(lines);
 
-    let rawNom = nomResult.value;
-    let rawPrenoms = prenomsResult.value;
-    let rawDateNaissance = dateNaissanceResult.value;
+    let rawNom = nomResult?.value ?? null;
+    let rawPrenoms = prenomsResult?.value ?? null;
+    let rawDateNaissance = dateNaissanceResult?.value ?? null;
 
     // Extract other fields using label matching (OLD METHOD - distance)
-    let rawDateDelivrance = extractValueByLabel(lines, 'DELIVREE');
-    let rawDateExpiration = extractValueByLabel(lines, 'EXPIRE');
+    let rawDateDelivrance = skipFrontParsers ? null : extractValueByLabel(lines, 'DELIVREE');
+    let rawDateExpiration = skipFrontParsers ? null : extractValueByLabel(lines, 'EXPIRE');
     const aesRecto = cardType === 'CIB-AES' && side === 'recto' ? parseAesRecto(lines) : null;
+    const aesVerso = isAesVerso ? parseAesVerso(lines) : null;
+    const cnibRecto = cardType === 'CNIB' && side === 'recto' ? parseCnibRecto(lines) : null;
+    const cnibVerso = isCnibVerso ? parseCnibVerso(lines) : null;
     if (aesRecto) {
       rawNom = aesRecto.nom;
       rawPrenoms = aesRecto.prenoms;
@@ -61,15 +70,33 @@ async function extractFromSide(
       rawDateDelivrance = aesRecto.dateDelivrance;
       rawDateExpiration = aesRecto.dateExpiration;
     }
+    if (aesVerso) {
+      rawNom = aesVerso.nom;
+      rawPrenoms = aesVerso.prenoms;
+      rawDateNaissance = aesVerso.dateNaissance;
+      rawDateExpiration = aesVerso.dateExpiration;
+    }
+    if (cnibRecto) {
+      rawNom = cnibRecto.nom;
+      rawPrenoms = cnibRecto.prenoms;
+      rawDateNaissance = cnibRecto.dateNaissance;
+      rawDateDelivrance = cnibRecto.dateDelivrance;
+      rawDateExpiration = cnibRecto.dateExpiration;
+    }
+    if (cnibVerso) {
+      rawNom = cnibVerso.nom;
+      rawPrenoms = cnibVerso.prenoms;
+      rawDateNaissance = cnibVerso.dateNaissance;
+      rawDateExpiration = cnibVerso.dateExpiration;
+    }
 
     // Extract numero based on card type
     let rawNumero: string | null = null;
     let numeroAlternatives: string[] | undefined;
+    let numeroStatus: FieldStatus = 'missing';
 
     if (cardType === 'CNIB') {
-      // CNIB: numero is at bottom right of recto
-      // For now, try to find it via the NIP pattern or label
-      rawNumero = extractValueByLabel(lines, 'N PIECE');
+      rawNumero = cnibRecto?.numeroPiece ?? extractValueByLabel(lines, 'N PIECE');
       if (!rawNumero) {
         // Try to find Bxxxxxxxx pattern in the last lines
         const lastLines = lines.slice(-5);
@@ -81,54 +108,83 @@ async function extractFromSide(
           }
         }
       }
+      if (cnibRecto?.numeroPiece) numeroStatus = 'ok';
+    }
+    if (isCnibVerso && cnibVerso?.numeroPiece) {
+      rawNumero = cnibVerso.numeroPiece;
+      numeroStatus = cnibVerso.numeroPieceStatus;
     } else if (cardType === 'CIB-AES' && side === 'verso') {
-      // CIB-AES: verso contains multiple Bxxxxxxxx numbers
+      // Prefer a checksum-validated MRZ number, then fall back to printed verso numbers.
       const candidates = findAesNumeroCandidates(lines);
-      if (__DEV__) {
-        candidates.forEach((candidate, index) => console.info(`[CNIB-OCR] ${JSON.stringify({ event: 'aes-number-candidate', scanId, index, digitCount: candidate.digitCount, confidence: candidate.confidence, selected: index === 0, frame: candidate.frame ?? null })}`));
+      if (aesVerso?.numeroPiece) {
+        rawNumero = aesVerso.numeroPiece;
+        numeroStatus = aesVerso.numeroPieceStatus;
+      } else if (candidates.length) {
+        rawNumero = candidates[0].value;
+        numeroStatus = candidates[0].confidence === 'high' ? 'ok' : 'doubtful';
       }
-      if (candidates.length === 1) {
-        rawNumero = candidates[0].value;
-      } else if (candidates.length > 1) {
-        rawNumero = candidates[0].value;
-        numeroAlternatives = candidates.slice(1).map((candidate) => candidate.value);
+      const selectedNumber = rawNumero;
+      const alternatives = candidates
+        .map((candidate) => candidate.value)
+        .filter((candidate) => candidate !== selectedNumber);
+      if (alternatives.length) {
+        numeroAlternatives = alternatives;
+      }
+      if (__DEV__) {
+        candidates.forEach((candidate, index) => console.info(`[CNIB-OCR] ${JSON.stringify({ event: 'aes-number-candidate', scanId, index, digitCount: candidate.digitCount, confidence: candidate.confidence, selected: candidate.value === rawNumero, frame: candidate.frame ?? null })}`));
       }
     }
 
     // Clean extracted values
     const nom = cleanName(rawNom);
     const prenoms = cleanName(rawPrenoms);
-    const dateNaissance = aesRecto?.dateNaissance ?? cleanDate(rawDateNaissance);
-    const dateDelivrance = aesRecto?.dateDelivrance ?? cleanDate(rawDateDelivrance);
-    const dateExpiration = aesRecto?.dateExpiration ?? cleanDate(rawDateExpiration);
+    const dateNaissance = aesRecto?.dateNaissance ?? aesVerso?.dateNaissance ?? cnibRecto?.dateNaissance ?? cnibVerso?.dateNaissance ?? cleanDate(rawDateNaissance);
+    const dateDelivrance = aesRecto?.dateDelivrance ?? cnibRecto?.dateDelivrance ?? cleanDate(rawDateDelivrance);
+    const dateExpiration = aesRecto?.dateExpiration ?? aesVerso?.dateExpiration ?? cnibRecto?.dateExpiration ?? cnibVerso?.dateExpiration ?? cleanDate(rawDateExpiration);
     const numeroPiece = cleanNumero(rawNumero);
+    if (!numeroPiece) numeroStatus = 'missing';
 
     // Determine status for regex-extracted fields
     let nomStatus: 'ok' | 'doubtful' | 'missing' = 'missing';
     let prenomsStatus: 'ok' | 'doubtful' | 'missing' = 'missing';
-    let dateNaissanceStatus: 'ok' | 'doubtful' | 'missing' = 'missing';
+    let dateNaissanceStatus: FieldStatus = 'missing';
 
-    if (nomResult.strategy === 'regex-libellé' && nom) {
+    if (nomResult?.strategy === 'regex-libellé' && nom) {
       nomStatus = 'ok';
-    } else if (nomResult.strategy === 'regex-repli' && nom) {
+    } else if (nomResult?.strategy === 'regex-repli' && nom) {
       nomStatus = 'doubtful';
     }
 
-    if (prenomsResult.strategy === 'regex-libellé' && prenoms) {
+    if (prenomsResult?.strategy === 'regex-libellé' && prenoms) {
       prenomsStatus = 'ok';
-    } else if (prenomsResult.strategy === 'regex-repli' && prenoms) {
+    } else if (prenomsResult?.strategy === 'regex-repli' && prenoms) {
       prenomsStatus = 'doubtful';
     }
 
-    if (dateNaissanceResult.strategy === 'regex-libellé' && dateNaissance) {
+    if (dateNaissanceResult?.strategy === 'regex-libellé' && dateNaissance) {
       dateNaissanceStatus = 'ok';
-    } else if (dateNaissanceResult.strategy === 'regex-repli' && dateNaissance) {
+    } else if (dateNaissanceResult?.strategy === 'regex-repli' && dateNaissance) {
       dateNaissanceStatus = 'doubtful';
     }
     if (aesRecto) {
       nomStatus = aesRecto.nom ? 'ok' : 'missing';
       prenomsStatus = aesRecto.prenoms ? 'ok' : 'missing';
       dateNaissanceStatus = aesRecto.dateNaissance ? 'ok' : 'missing';
+    }
+    if (aesVerso) {
+      nomStatus = aesVerso.nom ? 'doubtful' : 'missing';
+      prenomsStatus = aesVerso.prenoms ? 'doubtful' : 'missing';
+      dateNaissanceStatus = aesVerso.dateNaissanceStatus;
+    }
+    if (cnibRecto) {
+      nomStatus = cnibRecto.nom ? 'ok' : 'missing';
+      prenomsStatus = cnibRecto.prenoms ? 'ok' : 'missing';
+      dateNaissanceStatus = cnibRecto.dateNaissance ? 'ok' : 'missing';
+    }
+    if (cnibVerso) {
+      nomStatus = cnibVerso.nom ? 'doubtful' : 'missing';
+      prenomsStatus = cnibVerso.prenoms ? 'doubtful' : 'missing';
+      dateNaissanceStatus = cnibVerso.dateNaissanceStatus;
     }
 
     // Coherence check: if all three dates known, ensure naissance < delivrance < expiration
@@ -171,7 +227,7 @@ async function extractFromSide(
       },
       numeroPiece: {
         value: numeroPiece,
-        status: numeroPiece ? 'ok' : 'missing',
+        status: numeroStatus !== 'missing' ? numeroStatus : numeroPiece ? 'ok' : 'missing',
         alternatives: numeroAlternatives,
       },
       dateDelivrance: {
@@ -180,7 +236,7 @@ async function extractFromSide(
       },
       dateExpiration: {
         value: dateExpiration,
-        status: dateExpiration ? 'ok' : 'missing',
+        status: aesVerso?.dateExpirationStatus ?? cnibVerso?.dateExpirationStatus ?? (dateExpiration ? 'ok' : 'missing'),
       },
     };
 
@@ -193,12 +249,17 @@ async function extractFromSide(
       }
       if (aesRecto?.sexe) result.sexe = { value: aesRecto.sexe, status: 'ok' };
       if (aesRecto?.taille) result.taille = { value: aesRecto.taille, status: 'ok' };
-    } else if (cardType === 'CIB-AES' && side === 'verso') {
-      // Do not run CNIB date derivation on an independent AES verso scan.
-      validateNumero(result.numeroPiece, AES_CARD_NUMBER_REGEX);
+    } else if ((cardType === 'CIB-AES' || cardType === 'CNIB') && side === 'verso') {
+      const numberRegex = cardType === 'CNIB' ? NUMERO_PIECE_REGEX : AES_CARD_NUMBER_REGEX;
+      if (aesVerso?.sexe || cnibVerso?.sexe) {
+        result.sexe = { value: aesVerso?.sexe ?? cnibVerso?.sexe ?? null, status: 'doubtful' };
+      }
+      validateNumero(result.numeroPiece, numberRegex);
     } else {
       applyRules(result);
     }
+    if (cnibRecto?.sexe) result.sexe = { value: cnibRecto.sexe, status: 'ok' };
+    if (cnibRecto?.taille) result.taille = { value: cnibRecto.taille, status: 'ok' };
 
     return result;
   } catch (error) {

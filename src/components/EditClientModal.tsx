@@ -25,8 +25,16 @@ interface FormData {
   nationalite: string;
   type_piece: string;
   numero_piece: string;
+  date_delivrance_piece: string;
   date_expiration_piece: string;
 }
+
+const normalizeIdentityType = (type: string | null | undefined) => {
+  const normalized = type?.trim().toUpperCase().replace(/[\s_]+/g, '-');
+  if (normalized === 'CNI' || normalized === 'CNIB') return 'CNIB';
+  if (normalized === 'CIB-AES' || normalized === 'CIBAES') return 'CIB-AES';
+  return type || '';
+};
 
 export function EditClientModal({
   visible,
@@ -49,8 +57,9 @@ export function EditClientModal({
       prenoms: client?.prenoms || '',
       date_naissance: client?.date_naissance || '',
       nationalite: client?.nationalite || '',
-      type_piece: client?.type_piece || '',
+      type_piece: normalizeIdentityType(client?.type_piece),
       numero_piece: client?.numero_piece || '',
+      date_delivrance_piece: client?.date_delivrance_piece || '',
       date_expiration_piece: client?.date_expiration_piece || '',
     },
   });
@@ -62,8 +71,9 @@ export function EditClientModal({
         prenoms: client.prenoms || '',
         date_naissance: client.date_naissance || '',
         nationalite: client.nationalite || '',
-        type_piece: client.type_piece || '',
+        type_piece: normalizeIdentityType(client.type_piece),
         numero_piece: client.numero_piece || '',
+        date_delivrance_piece: client.date_delivrance_piece || '',
         date_expiration_piece: client.date_expiration_piece || '',
       });
     }
@@ -81,6 +91,7 @@ export function EditClientModal({
         nationalite: data.nationalite || null,
         type_piece: data.type_piece || null,
         numero_piece: data.numero_piece || null,
+        date_delivrance_piece: data.date_delivrance_piece || null,
         date_expiration_piece: data.date_expiration_piece || null,
       });
 
@@ -274,6 +285,27 @@ export function EditClientModal({
               />
 
               <Controller
+                name="date_delivrance_piece"
+                control={control}
+                render={({ field }) => {
+                  const currentYear = new Date().getFullYear();
+                  return (
+                    <View style={styles.fieldContainer}>
+                      <DatePicker
+                        label="Date de délivrance"
+                        placeholder="YYYY-MM-DD"
+                        value={field.value}
+                        onChangeText={field.onChange}
+                        helperText={errors.date_delivrance_piece?.message}
+                        error={errors.date_delivrance_piece?.message}
+                        yearRange={{ min: currentYear - 20, max: currentYear }}
+                      />
+                    </View>
+                  );
+                }}
+              />
+
+              <Controller
                 name="date_expiration_piece"
                 control={control}
                 render={({ field }) => {
@@ -342,6 +374,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingBottom: 50,
+    marginBottom: 60,
   },
   infoCard: {
     borderRadius: 16,

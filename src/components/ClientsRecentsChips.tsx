@@ -10,7 +10,7 @@ interface ClientsRecentsChipsProps {
 }
 
 export function ClientsRecentsChips({ onSelect, excludeClientId }: ClientsRecentsChipsProps) {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, typography } = useTheme();
   const [clients, setClients] = useState<Client[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 

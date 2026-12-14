@@ -10,8 +10,8 @@ interface TabConfig {
   icon: LucideIcon;
 }
 
-export function BottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
-  const { colors, spacing, radius, typography } = useTheme();
+export function BottomTabBar({ state, navigation }: BottomTabBarProps) {
+  const { colors, spacing, typography } = useTheme();
 
   const tabs: TabConfig[] = [
     { routeName: 'Accueil', label: 'Accueil', icon: Home },
@@ -33,11 +33,10 @@ export function BottomTabBar({ state, descriptors, navigation }: BottomTabBarPro
         borderTopColor: colors.border,
         paddingHorizontal: spacing.sm,
         paddingVertical: spacing.sm,
-        paddingBottom: spacing.sm + 24,
+        paddingBottom: spacing.sm,
       }}
     >
       {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
         const isFocused = state.index === index;
 
         const onPress = () => {

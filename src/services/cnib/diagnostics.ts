@@ -66,6 +66,7 @@ export async function runCnibDiagnosticStage<T>(
       memoryAfterPssKb: await getPssKb(),
       outcome: 'error',
       errorType: error instanceof Error ? error.name : 'UnknownError',
+      errorMessage: error instanceof Error ? error.message : String(error),
     });
     throw error;
   }

@@ -21,7 +21,7 @@ export interface CaisseSession {
   };
   statut: 'ouverte' | 'cloturee' | 'inexistante';
   session_id: string | null;
-  created_at?: string;
+  date?: string;
   solde_float_ouverture?: number;
   solde_cash_ouverture?: number;
 }
@@ -112,27 +112,17 @@ class CaisseService {
    * Vérifier si une session est ouverte pour un réseau
    */
   async verifierSessionOuverte(reseauId: string): Promise<boolean> {
-    try {
-      const sessions = await this.getSessionsAujourdhui();
-      const sessionReseau = sessions.find(s => s.reseau.id === reseauId);
-      return sessionReseau?.statut === 'ouverte';
-    } catch (error) {
-      console.error('Erreur vérification session caisse:', error);
-      return false;
-    }
+    const sessions = await this.getSessionsAujourdhui();
+    const sessionReseau = sessions.find(s => s.reseau.id === reseauId);
+    return sessionReseau?.statut === 'ouverte';
   }
 
   /**
    * Récupérer la session d'un réseau spécifique
    */
   async getSessionDuReseau(reseauId: string): Promise<CaisseSession | null> {
-    try {
-      const sessions = await this.getSessionsAujourdhui();
-      return sessions.find(s => s.reseau.id === reseauId) || null;
-    } catch (error) {
-      console.error('Erreur récupération session caisse:', error);
-      return null;
-    }
+    const sessions = await this.getSessionsAujourdhui();
+    return sessions.find(s => s.reseau.id === reseauId) || null;
   }
 }
 

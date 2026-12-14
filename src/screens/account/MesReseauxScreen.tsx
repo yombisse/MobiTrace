@@ -12,12 +12,25 @@ import { extractApiError, getDisplayErrorMessage } from '../../utils/apiError';
 import { useSessionStore } from '../../store/useSessionStore';
 
 function getNetworkErrorMessage(err: unknown): string {
-  const { status } = extractApiError(err);
+  const { status, errors, message } = extractApiError(err);
   if (status === 404) {
     return 'Ce réseau est introuvable ou n’est plus accessible avec ce compte.';
   }
   if (status === 422) {
-    return getDisplayErrorMessage(err);
+    const fieldLabels: Record<string, string> = {
+      nom: 'Nom',
+      code: 'Code',
+      logo: 'Logo',
+    };
+    const validationMessages = Object.entries(errors ?? {})
+      .flatMap(([field, messages]) =>
+        (Array.isArray(messages) ? messages : []).map((text) =>
+          `${fieldLabels[field] ?? field} : ${text}`,
+        ),
+      );
+    return validationMessages.length
+      ? validationMessages.join('\n')
+      : getDisplayErrorMessage(err) || message;
   }
   return status ? getDisplayErrorMessage(err) : 'Vérifiez votre connexion internet et réessayez.';
 }
@@ -108,7 +121,12 @@ export function MesReseauxScreen() {
       ]);
       Alert.alert('Succès', 'Réseau ajouté avec succès');
     } catch (err) {
-      console.error('Error adding réseau:', err);
+      const { status, message, errors } = extractApiError(err);
+      console.error('Error adding réseau:', {
+        status,
+        message,
+        validationFields: errors ? Object.keys(errors) : [],
+      });
       Alert.alert('Erreur', getNetworkErrorMessage(err));
     } finally {
       setIsAdding(false);
@@ -300,8 +318,7 @@ export function MesReseauxScreen() {
           isLoading={isUpdating}
           initialData={{
             nom: editingReseau.nom,
-              code: editingReseau.code,
-              logo: editingReseau.logo,
+            logo: editingReseau.logo,
           }}
         />
       )}

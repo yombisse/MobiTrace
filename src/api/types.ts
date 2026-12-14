@@ -118,6 +118,7 @@ export interface UpdateClientRequest {
   nationalite?: string | null;
   type_piece?: string | null;
   numero_piece?: string | null;
+  date_delivrance_piece?: string | null;
   date_expiration_piece?: string | null;
 }
 

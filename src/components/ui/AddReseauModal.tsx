@@ -7,22 +7,6 @@ import { XCircle, Image as ImageIcon } from 'lucide-react-native';
 import { launchImageLibrary, ImagePickerResponse } from 'react-native-image-picker';
 import { CreateReseauRequest } from '../../api/types';
 
-const deriveReseauCode = (name: string) => {
-  const normalizedName = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLowerCase();
-
-  if (normalizedName.startsWith('orange money')) return 'OM';
-  if (normalizedName.startsWith('moov money')) return 'MV';
-  if (/^(liquidicash|liguidicash|liquid cash)/.test(normalizedName)) return 'LC';
-
-  const words = normalizedName.match(/[a-z0-9]+/g) ?? [];
-  if (words.length > 1) return words.map((word) => word[0]).join('').toUpperCase();
-  return words[0]?.slice(0, 2).toUpperCase() ?? '';
-};
-
 interface AddReseauModalProps {
   isVisible: boolean;
   onClose: () => void;
@@ -38,18 +22,11 @@ export function AddReseauModal({
 }: AddReseauModalProps) {
   const { colors, spacing, typography } = useTheme();
   const [nom, setNom] = useState('');
-  const [code, setCode] = useState('');
   const [logoUri, setLogoUri] = useState<string | null>(null);
-
-  const handleNameChange = (name: string) => {
-    setNom(name);
-    setCode(deriveReseauCode(name));
-  };
 
   useEffect(() => {
     if (isVisible) {
       setNom('');
-      setCode('');
       setLogoUri(null);
     }
   }, [isVisible]);
@@ -69,8 +46,9 @@ export function AddReseauModal({
       return;
     }
 
-    if (result.assets && result.assets[0]) {
-      setLogoUri(result.assets[0].uri!);
+    const selectedUri = result.assets?.[0]?.uri;
+    if (selectedUri) {
+      setLogoUri(selectedUri);
     }
   };
 
@@ -82,14 +60,12 @@ export function AddReseauModal({
 
     onAdd({
       nom: nom.trim(),
-      ...(code.trim() ? { code: code.trim().toUpperCase() } : {}),
-      logo: logoUri,
+      ...(logoUri ? { logo: logoUri } : {}),
     });
   };
 
   const handleClose = () => {
     setNom('');
-    setCode('');
     setLogoUri(null);
     onClose();
   };
@@ -117,15 +93,7 @@ export function AddReseauModal({
               label="Nom du réseau"
               placeholder="Nom du réseau"
               value={nom}
-              onChangeText={handleNameChange}
-            />
-
-            <TextField
-              label="Code du réseau"
-              placeholder="Code (facultatif)"
-              value={code}
-              onChangeText={(text) => setCode(text.toUpperCase())}
-              autoCapitalize="characters"
+              onChangeText={setNom}
             />
 
             <Text style={[typography.body, { color: colors.ink, marginBottom: 8, marginTop: 16 }]}>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
+import RNFS from 'react-native-blob-util';
 import { prepareForOcr } from '../services/cnib/capture/prepareImage';
 import { prepareCnibImage, deletePreparedCnibImage } from '../services/cnib/capture/boundedImage';
 import { CNIBExtractionService } from '../services/cnib/CNIBExtractionService';
@@ -18,7 +19,7 @@ type ScanState = 'idle' | 'capturing' | 'analysing' | 'done' | 'error';
 interface UseCardScanReturn {
   state: ScanState;
   error: string | null;
-  processImage: (uri: string, face: ScanFace, scanId?: string) => Promise<CardScanOutcome>;
+  processImage: (uri: string, face: ScanFace, scanId?: string, typeHint?: 'CNIB' | 'CIB-AES' | null) => Promise<CardScanOutcome>;
   reset: () => void;
 }
 
@@ -41,20 +42,47 @@ export function useCardScan(): UseCardScanReturn {
     uri: string,
     face: ScanFace,
     scanId = createCnibScanId(),
+    typeHint?: 'CNIB' | 'CIB-AES' | null,
   ): Promise<CardScanOutcome> => {
     setState('analysing');
     setError(null);
 
     let preparedUri: string | null = null;
     let thumbnailUri: string | null = null;
+    let ocrStarted = false;
     try {
+      // Log input URI and check if file exists
+      if (__DEV__) {
+        console.log(`[CNIB-DIAG] ${scanId} processImage input URI: ${uri}`);
+        const path = uri.startsWith('file://') ? uri.substring(7) : uri;
+        try {
+          const stat = await RNFS.fs.stat(path);
+          console.log(`[CNIB-DIAG] ${scanId} processImage file exists: true, size: ${stat.size} bytes`);
+        } catch (error) {
+          console.log(`[CNIB-DIAG] ${scanId} processImage file exists: false, error: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+
       // Prepare image for OCR
       await logCnibImageMetadata(scanId, 'input', uri);
       if (Platform.OS === 'android') {
+        // Check if file exists before prepareCnibImage
+        const path = uri.startsWith('file://') ? uri.substring(7) : uri;
+        try {
+          const exists = await RNFS.fs.exists(path);
+          if (!exists) {
+            throw new Error('Image introuvable : le fichier a été supprimé avant le traitement');
+          }
+        } catch (error) {
+          throw new Error(`Impossible de vérifier l'existence du fichier : ${error instanceof Error ? error.message : String(error)}`);
+        }
+
         const prepared = await runCnibDiagnosticStage(scanId, 'prepare_image', () => prepareCnibImage(uri));
         preparedUri = prepared.uri;
         thumbnailUri = prepared.thumbnailUri;
-        if (uri !== preparedUri) await deleteCnibFile(uri);
+        if (uri !== preparedUri) {
+          await deleteCnibFile(uri, 'after prepareCnibImage');
+        }
       } else {
         preparedUri = await runCnibDiagnosticStage(scanId, 'prepare_image', () => prepareForOcr(uri));
       }
@@ -63,13 +91,13 @@ export function useCardScan(): UseCardScanReturn {
       await logCnibImageMetadata(scanId, 'prepared', readyUri);
 
       // Extract data
+      ocrStarted = true;
       const result = await runCnibDiagnosticStage(scanId, 'ocr_and_parse', () =>
         CNIBExtractionService.extractFromCard({
           rectoUri: face === 'recto' ? readyUri : undefined,
           versoUri: face === 'verso' ? readyUri : undefined,
           scanId,
-          // This workflow currently scans the AES verso independently of the recto.
-          typeHint: face === 'verso' ? 'CIB-AES' : undefined,
+          typeHint: face === 'verso' ? typeHint : undefined,
         })
       );
 
@@ -93,7 +121,11 @@ export function useCardScan(): UseCardScanReturn {
       setState('done');
       return { result, error: null, thumbnailUri: thumbnailUri ?? undefined };
     } catch (err) {
-      if (__DEV__) console.error('[CNIB-OCR] Card scan failed:', err instanceof Error ? err.name : 'UnknownError');
+      if (__DEV__) {
+        console.error('[CNIB-OCR] Card scan failed:', err instanceof Error
+          ? { name: err.name, message: err.message, code: 'code' in err ? err.code : undefined }
+          : err);
+      }
 
       const nativeMessage = err instanceof Error ? err.message.toLowerCase() : '';
       const userMessage = err instanceof ExtractionError
@@ -107,11 +139,17 @@ export function useCardScan(): UseCardScanReturn {
               : 'Échec de lecture de l’image. Réessayez ou utilisez le scanner.';
       setState('error');
       setError(userMessage);
-      return { result: null, error: userMessage, thumbnailUri: thumbnailUri ?? undefined };
+      return {
+        result: null,
+        error: userMessage,
+        thumbnailUri: thumbnailUri ?? (!ocrStarted ? uri : undefined),
+      };
     } finally {
       if (Platform.OS === 'android') {
         await deletePreparedCnibImage(preparedUri);
-        await deleteCnibFile(uri);
+        if (ocrStarted) {
+          await deleteCnibFile(uri, 'after OCR completed');
+        }
       }
     }
   };

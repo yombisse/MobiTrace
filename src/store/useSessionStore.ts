@@ -19,6 +19,7 @@ interface SessionState {
   user: User | null;
   status: SessionStatus;
   setAgent: (agent: Agent, user?: User) => void;
+  updateUser: (user: User) => void;
   clearSession: () => void;
   logout: () => Promise<void>;
   bootstrap: () => Promise<void>;
@@ -44,6 +45,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     }
     set({ agent, user: user || null, status: 'authenticated' });
   },
+  updateUser: (user) => set({ user, agent: userToAgent(user) }),
   clearSession: () => {
     queryClient.clear();
     set({ agent: null, user: null, status: 'unauthenticated' });

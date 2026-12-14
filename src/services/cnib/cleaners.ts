@@ -122,7 +122,7 @@ export function findAesNumeroCandidates(lines: Array<{ text: string; frame?: Aes
       candidates.push({
         value: `B${digits}`,
         digitCount: digits.length,
-        confidence: digits.length === AES_CARD_NUMBER_DIGITS ? 'high' : 'low',
+        confidence: digits.length === AES_CARD_NUMBER_DIGITS || digits.length === AES_CARD_NUMBER_DIGITS - 1 ? 'high' : 'low',
         frame: line.frame,
       });
     }

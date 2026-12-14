@@ -2,7 +2,6 @@ import apiClient from '../api/client';
 import {
   ApiResponse,
   Client,
-  ClientLookupRequest,
   ClientLookupResponse,
   UpdateClientRequest,
   Transaction,
@@ -47,9 +46,9 @@ class ClientService {
   /**
    * Get client transactions
    */
-  async getClientTransactions(clientId: string, perPage: number = 20): Promise<{ transactions: Transaction[]; meta: PaginationMeta }> {
+  async getClientTransactions(clientId: string, perPage: number = 20, page: number = 1): Promise<{ transactions: Transaction[]; meta: PaginationMeta }> {
     const response = await apiClient.get<ApiResponse<Transaction[]>>(`/clients/${clientId}/transactions`, {
-      params: { per_page: perPage },
+      params: { per_page: perPage, page },
     });
 
     return {

@@ -4,6 +4,8 @@ import { recognizeLines, OCRLine } from './ocr';
 import { findBestMatchingLabel, normalizeText } from './templates';
 import { EXPECTED_LABELS } from './constants';
 import { runCnibDiagnosticStage } from './diagnostics';
+import { countAesMrzRows } from './aesVersoParser';
+import { countCnibMrzRows } from './cnibVersoParser';
 
 /**
  * Counts how many expected labels are found in the OCR lines.
@@ -22,11 +24,19 @@ function countExpectedLabels(lines: OCRLine[]): number {
 // Labels visibly present on the supplied AES verso reference image.
 // These guide orientation only; they do not identify or parse the card number.
 const AES_VERSO_ORIENTATION_LABELS = ['ADRESSE', "COMMUNE D'HABITATION", 'CONCESSIONNAIRE'];
+const CNIB_VERSO_ORIENTATION_LABELS = ['PROVINCE', 'DEPARTEMENT', 'RESIDENCE', 'PERSONNE A PREVENIR'];
 
 function countVersoOrientationLabels(lines: OCRLine[]): number {
   return lines.reduce((count, line) => {
     const text = normalizeText(line.text);
     return count + (AES_VERSO_ORIENTATION_LABELS.some((label) => text.includes(normalizeText(label))) ? 1 : 0);
+  }, 0);
+}
+
+function countCnibVersoOrientationLabels(lines: OCRLine[]): number {
+  return lines.reduce((count, line) => {
+    const text = normalizeText(line.text);
+    return count + (CNIB_VERSO_ORIENTATION_LABELS.some((label) => text.includes(normalizeText(label))) ? 1 : 0);
   }, 0);
 }
 
@@ -66,13 +76,17 @@ export async function determineOrientation(
     }
 
     const ocrResult = await runCnibDiagnosticStage(scanId, `ocr_rotation_${rotation}`, () => recognizeLines(imageUri));
-    const count = side === 'verso'
-      ? countVersoOrientationLabels(ocrResult.lines)
+    const labelCount = side === 'verso'
+      ? Math.max(countVersoOrientationLabels(ocrResult.lines), countCnibVersoOrientationLabels(ocrResult.lines))
       : countExpectedLabels(ocrResult.lines);
+    const mrzRowCount = side === 'verso'
+      ? Math.max(countAesMrzRows(ocrResult.lines), countCnibMrzRows(ocrResult.lines))
+      : 0;
+    const count = side === 'verso' ? labelCount + mrzRowCount * 2 : labelCount;
 
-    // The front uses five known labels; the AES verso reference provides three.
+    // The front uses known identity labels; two recognizable MRZ rows also identify an upright AES verso.
     const sufficientLabelCount = side === 'verso' ? 3 : 4;
-    if (count >= sufficientLabelCount) {
+    if (labelCount >= sufficientLabelCount || (side === 'verso' && mrzRowCount >= 2)) {
       return { lines: ocrResult.lines, rotation };
     }
 

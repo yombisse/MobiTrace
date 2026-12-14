@@ -55,7 +55,10 @@ export function detectCardType(headerText: string): 'CNIB' | 'CIB-AES' | null {
   if (
     normalized.includes('CARTE NATIONALE DIDENTITE') ||
     normalized.includes('CARTE NATIONALE D IDENTITE') ||
-    normalized.includes('CNIB')
+    normalized.includes('CNIB') ||
+    normalized.includes('PROVINCE DEPARTEMENT') ||
+    normalized.includes('PERSONNE A PREVENIR') ||
+    normalized.includes('RESIDENCE')
   ) {
     return 'CNIB';
   }
@@ -65,7 +68,9 @@ export function detectCardType(headerText: string): 'CNIB' | 'CIB-AES' | null {
     normalized.includes('CARTE DIDENTITE AES') ||
     normalized.includes('CARTE D IDENTITE AES') ||
     normalized.includes('AES IDENTITY CARD') ||
-    normalized.includes('AES')
+    normalized.includes('AES') ||
+    normalized.includes("COMMUNE D HABITATION") ||
+    normalized.includes('CONCESSIONNAIRE')
   ) {
     return 'CIB-AES';
   }
